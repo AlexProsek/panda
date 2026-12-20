@@ -5,7 +5,7 @@
         <FrameworkType>None</FrameworkType>
         <Base>True</Base>
         <Config Condition="'$(Config)'==''">Debug</Config>
-        <Platform Condition="'$(Platform)'==''">Win32</Platform>
+        <Platform Condition="'$(Platform)'==''">Win64</Platform>
         <ProjectName Condition="'$(ProjectName)'==''">PandaTests</ProjectName>
         <TargetedPlatforms>3</TargetedPlatforms>
         <AppType>Console</AppType>
@@ -210,6 +210,11 @@
         <DCCReference Include="panda.Tests.Poly.pas"/>
         <DCCReference Include="..\..\panda.NumsAP.pas"/>
         <DCCReference Include="..\..\panda.NumsMathAP.pas"/>
+        <DCCReference Include="panda.Tests.SpecialFunctions.pas"/>
+        <DCCReference Include="..\..\panda.SpecialFunctions.pas"/>
+        <DCCReference Include="..\..\panda.Hashes.pas"/>
+        <DCCReference Include="panda.Tests.NumsMath.pas"/>
+        <DCCReference Include="..\..\panda.NumsMath.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

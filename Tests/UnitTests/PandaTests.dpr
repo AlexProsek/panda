@@ -61,7 +61,12 @@ uses
   panda.Tests.NumsQP in 'panda.Tests.NumsQP.pas',
   panda.Tests.Poly in 'panda.Tests.Poly.pas',
   panda.NumsAP in '..\..\panda.NumsAP.pas',
-  panda.NumsMathAP in '..\..\panda.NumsMathAP.pas';
+  panda.NumsMathAP in '..\..\panda.NumsMathAP.pas',
+  panda.Tests.SpecialFunctions in 'panda.Tests.SpecialFunctions.pas',
+  panda.SpecialFunctions in '..\..\panda.SpecialFunctions.pas',
+  panda.Hashes in '..\..\panda.Hashes.pas',
+  panda.Tests.NumsMath in 'panda.Tests.NumsMath.pas',
+  panda.NumsMath in '..\..\panda.NumsMath.pas';
 
 {$R *.RES}
 
