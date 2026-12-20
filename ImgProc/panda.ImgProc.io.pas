@@ -520,10 +520,12 @@ begin
     swap := False;
     premultiplied := False;
 
-    if IsEqualGUID(pixelFormat, GUID_WICPixelFormat1bppIndexed) or
-       IsEqualGUID(pixelFormat, GUID_WICPixelFormat2bppIndexed) or
-       IsEqualGUID(pixelFormat, GUID_WICPixelFormat4bppIndexed) or
-       IsEqualGUID(pixelFormat, GUID_WICPixelFormat8bppIndexed) then begin
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat1bppIndexed) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat2bppIndexed) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat4bppIndexed) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat8bppIndexed)
+    then begin
       WicCheck(factory.CreatePalette(palette));
       WicCheck(frame.CopyPalette(palette));
       WicCheck(palette.HasAlpha(hasAlpha));
@@ -533,41 +535,61 @@ begin
         pixelFormat := GUID_WICPixelFormat24bppBGR;
       WicCheck(WICConvertBitmapSource(pixelFormat, frame, source));
     end else
-    if IsEqualGUID(pixelFormat, GUID_WICPixelFormatBlackWhite) or
-       IsEqualGUID(pixelFormat, GUID_WICPixelFormat2bppGray) or
-       IsEqualGUID(pixelFormat, GUID_WICPixelFormat4bppGray) then begin
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormatBlackWhite) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat2bppGray) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat4bppGray)
+    then begin
       pixelFormat := GUID_WICPixelFormat8bppGray;
       WicCheck(WICConvertBitmapSource(pixelFormat, frame, source));
     end;
 
     if IsEqualGUID(pixelFormat, GUID_WICPixelFormat8bppGray) then
       kind := tpkGray8
-    else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat16bppGray) then
+    else
+    if IsEqualGUID(pixelFormat, GUID_WICPixelFormat16bppGray) then
       kind := tpkGray16
-    else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppGrayFloat) then
+    else
+    if IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppGrayFloat) then
       kind := tpkGrayFloat
-    else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppBGR) or
-            IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppRGB) then begin
+    else
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppBGR) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppRGB)
+    then begin
       kind := tpkRGB24;
       swap := IsEqualGUID(pixelFormat, GUID_WICPixelFormat24bppRGB);
-    end else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppBGRA) or
-                IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppPBGRA) then begin
+    end else
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppBGRA) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppPBGRA)
+    then begin
       kind := tpkRGBA32;
       premultiplied := IsEqualGUID(pixelFormat, GUID_WICPixelFormat32bppPBGRA);
-    end else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat48bppRGB) or
-                IsEqualGUID(pixelFormat, GUID_WICPixelFormat48bppBGR) then begin
+    end else
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat48bppRGB) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat48bppBGR)
+    then begin
       kind := tpkRGB48;
       swap := IsEqualGUID(pixelFormat, GUID_WICPixelFormat48bppRGB);
-    end else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppRGBA) or
-                IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppPRGBA) then begin
+    end else
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppRGBA) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppPRGBA)
+    then begin
       kind := tpkRGBA64;
       swap := True;
       premultiplied := IsEqualGUID(pixelFormat, GUID_WICPixelFormat64bppPRGBA);
-    end else if IsEqualGUID(pixelFormat, WicPixelFormat96bppRGBFloat) then begin
+    end else
+    if IsEqualGUID(pixelFormat, WicPixelFormat96bppRGBFloat) then begin
       kind := tpkRGBFloat;
       swap := True;
-    end else if IsEqualGUID(pixelFormat, GUID_WICPixelFormat128bppRGBAFloat) or
-                IsEqualGUID(pixelFormat, GUID_WICPixelFormat128bppPRGBAFloat) then begin
+    end else
+    if
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat128bppRGBAFloat) or
+      IsEqualGUID(pixelFormat, GUID_WICPixelFormat128bppPRGBAFloat)
+    then begin
       kind := tpkRGBAFloat;
       swap := True;
       premultiplied := IsEqualGUID(pixelFormat, GUID_WICPixelFormat128bppPRGBAFloat);
@@ -593,8 +615,10 @@ begin
     if UInt64(w) * UInt64(pixelSize) > UInt64(High(NativeInt)) then
       raise EInvalidGraphic.Create('TIFF row is too large');
     rowSize := NativeInt(w) * pixelSize;
-    if (UInt64(rowSize) > High(UINT)) or
-       (UInt64(rowSize) * h > UInt64(High(NativeInt))) then
+    if
+      (UInt64(rowSize) > High(UINT)) or
+      (UInt64(rowSize) * h > UInt64(High(NativeInt)))
+    then
       raise EInvalidGraphic.Create('TIFF image is too large');
 
     case kind of
@@ -608,6 +632,7 @@ begin
       tpkRGBFloat: Result := TNDAImg<TRGBF32>.Create(w, h);
       tpkRGBAFloat: Result := TNDAImg<TRGBAF32>.Create(w, h);
     end;
+
     rect.X := 0;
     rect.Width := w;
     rect.Height := 1;
@@ -787,14 +812,19 @@ begin
   isTiff := ext.Equals('.tif') or ext.Equals('.tiff');
   if (aAttrs and not (IIA_PAGE_MASK or Cardinal(IIA_PAGE))) <> 0 then
     raise EArgumentException.Create('Unknown image import attributes');
+
   if ((aAttrs and IIA_PAGE_MASK) <> 0) and ((aAttrs and IIA_PAGE) = 0) then
     raise EArgumentException.Create('A TIFF page index requires IIA_PAGE');
+
   if ((aAttrs and IIA_PAGE) <> 0) and not isTiff then
     raise EArgumentException.Create('Page selection is supported only for TIFF');
+
   if not FileExists(aFileName) then exit;
 
-  if isTiff then
-    exit(DecodeTiff(aFileName, (aAttrs and IIA_PAGE_MASK) shr IIA_PAGE_SHIFT));
+  if isTiff then begin
+    Result := DecodeTiff(aFileName, (aAttrs and IIA_PAGE_MASK) shr IIA_PAGE_SHIFT);
+    exit;
+  end;
 
   refCnt := 0;
   bmp := Vcl.Graphics.TBitmap.Create;
@@ -849,7 +879,7 @@ begin
 
       pIn := aImg.Data;
       ws := aImg.WidthStep;
-      for I := h - 1 downto 0 do begin
+      for I := 0 to h - 1 do begin
         pOut := PByte(bmp.ScanLine[I]);
         Move(pIn^, pOut^, w);
         Inc(pIn, ws);
@@ -920,24 +950,24 @@ begin
 end;
 
 function ImageToBitmapRGB24(const aImg: IImage): Vcl.Graphics.TBitmap;
-var I, Width, Height, inWs: Integer;
+var I, w, h, inWs: Integer;
     pIn, pInRow, pOut, pEnd: PByte;
     tmp: Byte;
 begin
-  Width := aImg.Width;
-  Height := aImg.Height;
+  w := aImg.Width;
+  h := aImg.Height;
   Result := Vcl.Graphics.TBitmap.Create;
-  Result.SetSize(Width, Height);
+  Result.SetSize(w, h);
   Result.PixelFormat := pf24bit;
 
   pInRow := aImg.Data;
   inWs := aImg.WidthStep;
   case BmpCS(aImg) of
     CS_Mono8:
-      for I := 0 to Height - 1 do begin
+      for I := 0 to h - 1 do begin
         pIn := pInRow;
         pOut := PByte(Result.ScanLine[I]);
-        pEnd := pOut + 3 * Width;
+        pEnd := pOut + 3 * w;
         while pOut < pEnd do begin
           tmp := pIn^;
           pOut[0] := tmp;
@@ -950,17 +980,17 @@ begin
       end;
 
     CS_RGB24:
-      for I := 0 to Height - 1 do begin
+      for I := 0 to h - 1 do begin
         pOut := PByte(Result.ScanLine[I]);
-        Move(pInRow^, pOut^, 3 * Width);
+        Move(pInRow^, pOut^, 3 * w);
         Inc(pInRow, inWs);
       end;
 
     CS_RGB32:
-      for I := 0 to Height - 1 do begin
+      for I := 0 to h - 1 do begin
         pIn := pInRow;
         pOut := PByte(Result.ScanLine[I]);
-        pEnd := pOut + 3 * Width;
+        pEnd := pOut + 3 * w;
         while pOut < pEnd do begin
           PRGB24(pOut)^ := PRGB24(pIn)^;
           Inc(pIn, SizeOf(TRGB32));
@@ -973,7 +1003,6 @@ begin
     Result := nil;
   end;
 end;
-
 
 function ExportImage(const aImg: IImage; const aFileName: String; aAttrs: Cardinal): Boolean;
 var ibmp: IBitmapImage;

@@ -64,7 +64,7 @@ procedure TBmp.Init(aElSz: Integer);
 begin
   fW := fBmp.Width;
   fH := fBmp.Height;
-  fWStep := ((aElSz * fW + 3) div 4) * 4;
+  fWStep := -((aElSz * fW + 3) div 4) * 4;
 
   if fWStep = fW * aElSz then
     fFlags := fFlags or NDAF_C_CONTIGUOUS;
@@ -72,7 +72,7 @@ end;
 
 function TBmp.Data: PByte;
 begin
-  Result := fBmp.ScanLine[fH - 1];
+  Result := fBmp.ScanLine[0];
 end;
 
 function TBmp.GetBitmap: TBitmap;
@@ -106,6 +106,7 @@ begin
   fBmp := TBitmap.Create(aW, aH);
   fBmp.PixelFormat := PixelFormat;
   fBmp.SetSize(aW, aH);
+  fOwnBmp := True;
   Init(SizeOf(T));
   fFlags := fFlags or NDAF_WRITEABLE;
 end;

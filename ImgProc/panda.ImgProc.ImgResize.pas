@@ -139,7 +139,6 @@ begin
     imNN:       tr := TNNImgSizeTrUI8.Create;
     imBilinear: tr := TBLImgSizeTrUI8.Create;
   else
-
     exit;
   end;
 
@@ -167,7 +166,6 @@ begin
     imNN:       tr := TNNImgSizeTrRGB24.Create;
     imBilinear: tr := TBLImgSizeTrRGB24.Create;
   else
-
     exit;
   end;
 
@@ -472,7 +470,7 @@ procedure TImgSizeTr.Init(aInW, aInH, aInWs, aOutW, aOutH, aOutWs: NativeInt);
 begin
   Assert(
     (aInW > 0) and (aInH > 0) and (aOutW > 0) and (aOutH > 0) and
-    (aInWs >= aInW) and (aOutWs >= aOutW)
+    (Abs(aInWs) >= aInW) and (Abs(aOutWs) >= aOutW)
   );
 
   fInW := aInW;
@@ -516,7 +514,7 @@ procedure TNNImgSizeTr.Init(aInW, aInH, aInWs, aOutW, aOutH, aOutWs: NativeInt);
 begin
   Assert(
     (aInW > 0) and (aInH > 0) and (aOutW > 0) and (aOutH > 0) and
-    (aInWs >= aInW) and (aOutWs >= aOutW)
+    (Abs(aInWs) >= aInW) and (Abs(aOutWs) >= aOutW)
   );
 
   fInW := aInW;
@@ -625,8 +623,8 @@ end;
 
 procedure TBLImgSizeTr<T>.SetRightBottomCorner(pSrc, pDst: PByte);
 begin
-  Inc(pSrc, fInWs * fInH - cPxSz);
-  Inc(pDst, fOutWs * fOutH - cPxSz);
+  Inc(pSrc, fInWs * (fInH - 1) + (fInW - 1) * cPxSz);
+  Inc(pDst, fOutWs * (fOutH - 1) + (fOutW - 1) * cPxSz);
   PT(pDst)^ := PT(pSrc)^;
 end;
 

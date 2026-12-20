@@ -110,7 +110,7 @@ type
     class function TryAsArray<T>(const aImg: IImage; out aArr: INDArray<T>): Boolean; inline;
     class function AsImage<T>(const aItems: TNDAUt.TOArray2D<T>): IImage<T>; overload; inline;
     class function AsImage<T>(const aArr: INDArray<T>): IImage<T>; overload; inline;
-    class function AsImage<T>(aData: PByte; aW, aH: NativeInt; aWidthStep: NativeInt = -1): IImage<T>; overload;
+    class function AsImage<T>(aData: PByte; aW, aH: NativeInt; aWidthStep: NativeInt = 0): IImage<T>; overload;
     class function AsDynArray<T>(const aImg: IImage<T>): TArray<TArray<T>>; inline;
     class function ConstantImage<T>(aW, aH: NativeInt; const aValue: T): IImage<T>; inline;
     class procedure CopyTo<T>(const aSrc: IImage<T>; var aDst: IImage<T>); inline;
@@ -352,8 +352,8 @@ class function TImgUt.AsImage<T>(aData: PByte; aW, aH, aWidthStep: NativeInt): I
 var arr: INDArray<T>;
     sh, st: TArray<NativeInt>;
 begin
-  if aWidthStep <= 0 then aWidthStep := aW * SizeOf(T);
-  Assert(aWidthStep >= aW * SizeOf(T));
+  if aWidthStep = 0 then aWidthStep := aW * SizeOf(T);
+  Assert(Abs(aWidthStep) >= aW * SizeOf(T));
 
   sh := TArray<NativeInt>.Create(aH, aW);
   st := TArray<NativeInt>.Create(aWidthStep, SizeOf(T));
