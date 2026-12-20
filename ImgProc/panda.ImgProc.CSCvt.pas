@@ -18,6 +18,9 @@ uses
   procedure ColorConvert(const aSrc: IImage<Byte>; var aDst: IImage<TRGB24>); overload;
   procedure ColorConvert(const aSrc: IImage<Byte>; var aDst: IImage<Single>); overload;
   procedure ColorConvert(const aSrc: IImage<Single>; var aDst: IImage<Byte>); overload;
+  procedure ColorConvert(const aSrc: IImage<Single>; var aDst: IImage<Word>); overload;
+  procedure ColorConvert(const aSrc: IImage<Double>; var aDst: IImage<Byte>); overload;
+  procedure ColorConvert(const aSrc: IImage<Double>; var aDst: IImage<Word>); overload;
 
   procedure HueSeparate(const aSrc: IImage<TRGB24>; var aDst: IImage<Single>); overload;
   procedure HSVSeparate(const aSrc: IImage<TRGB24>; var H, S, V: IImage<Single>); overload;
@@ -50,18 +53,35 @@ type
   // procedure for separating interleaved 3 color channels
   TIC3SepProc = procedure (pSrc, pCh0, pCh1, pCh2: PByte; aCount: NativeInt);
 
+// Common contract for the cscvt family:
+// Counts are nonnegative; source and destination elements are contiguous.
+// Caller owns disjoint source/destination buffers large enough for every element.
+// Zero count accesses no elements. No allocations or explicit exceptions.
+
 // RGB conversion
 procedure cscvtRGB24ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
 procedure cscvtRGB24ToF32(pSrc, pDst: PByte; aCount: NativeInt);
 procedure cscvtRGB24ToHue(pSrc, pDst: PByte; aCount: NativeInt);
 
 // UI8 conversion
+procedure cscvtUI8ToUI16(pSrc, pDst: PByte; aCount: NativeInt);
 procedure cscvtUI8ToRGB24(pSrc, pDst: PByte; aCount: NativeInt);
 procedure cscvtUI8ToF32(pSrc, pDst: PByte; aCount: NativeInt);
+procedure cscvtUI8ToF64(pSrc, pDst: PByte; aCount: NativeInt);
+
+// UI16 convrsion
+procedure cscvtUI16ToF64(pSrc, pDst: PByte; aCount: NativeInt);
+procedure cscvtUI16ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+procedure cscvtUI16ToF32(pSrc, pDst: PByte; aCount: NativeInt);
 
 // F32 conversion
 procedure cscvtF32ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+procedure cscvtF32toUI16(pSrc, pDst: PByte; aCount: NativeInt);
 //procedure cscvtF32ToRGB24(pSrc, pDst: PByte; aCount: NativeInt);
+
+// F64 conversion
+procedure cscvtF64ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+procedure cscvtF64toUI16(pSrc, pDst: PByte; aCount: NativeInt);
 
 // RGB separation
 procedure cssepRGB24ToHSV(pSrc, pH, pS, pV: PByte; aCount: NativeInt);
@@ -70,6 +90,11 @@ procedure cssepRGB24ToHSV(pSrc, pH, pS, pV: PByte; aCount: NativeInt);
 // pDst[I] := aC[0] * pSrc[3*I] + aC[1] * pSrc[3*I + 1] + aC[2] * pSrc[3*I + 2]
 procedure _combineUI8C3ToF32(pSrc, pDst: PByte; aCount: NativeInt; aC: PSingle);
 procedure _combineUI8C3ToUI8(pSrc, pDst: PByte; aCount: NativeInt; aC: PSingle);
+
+/// <summary>Copies aCount contiguous three-byte pixels, exchanging the first and third
+/// channels. Counts must be nonnegative; zero count accesses neither buffer.
+/// Source and destination buffers must not overlap.</summary>
+procedure _switchChannelsUI8C3(pSrc, pDst: PByte; aCount: NativeInt);
 
 procedure _separateUI8C3(pSrc, pCh0, pCh1, pCh2: PByte; aCount: NativeInt);
 procedure _separateUI8ToF32C3(pSrc, pCh0, pCh1, pCh2: PByte; aCount: NativeInt);
@@ -104,10 +129,6 @@ procedure _SV16(pSrc, pS, pV: PByte);
 {$endregion}
 
 implementation
-
-uses
-    panda.cvCvt
-  ;
 
 {$EXCESSPRECISION OFF} // to prevent Single -> Double conversion by x64 compiler
 
@@ -476,6 +497,100 @@ begin
 end;
 {$endif}
 
+procedure _switchChannelsUI8C3(pSrc, pDst: PByte; aCount: NativeInt);
+{$if defined(ASMx86) or defined(ASMx64)}
+const
+  cSwap: array [0..15] of Byte = (2,1,0,5,4,3,8,7,6,11,10,9,$80,$80,$80,$80);
+{$endif}
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push esi
+  push ebx
+  mov esi, eax
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+  movdqu xmm2, cSwap
+@L:
+  movq xmm0, [esi]
+  movd xmm1, [esi + 8]
+  punpcklqdq xmm0, xmm1
+  pshufb xmm0, xmm2
+  movq [edx], xmm0
+  psrldq xmm0, 8
+  movd [edx + 8], xmm0
+  add esi, 12
+  add edx, 12
+  dec ecx
+  jnz @L
+@rest:
+  and ebx, 3
+  jz @end
+@Lrest:
+  mov al, [esi + 2]
+  mov [edx], al
+  mov al, [esi + 1]
+  mov [edx + 1], al
+  mov al, [esi]
+  mov [edx + 2], al
+  add esi, 3
+  add edx, 3
+  dec ebx
+  jnz @Lrest
+@end:
+  pop ebx
+  pop esi
+end;
+{$elseif defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+  movdqu xmm2, cSwap
+@L:
+  movq xmm0, [rcx]
+  movd xmm1, [rcx + 8]
+  punpcklqdq xmm0, xmm1
+  pshufb xmm0, xmm2
+  movq [rdx], xmm0
+  psrldq xmm0, 8
+  movd [rdx + 8], xmm0
+  add rcx, 12
+  add rdx, 12
+  dec r8
+  jnz @L
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  mov al, [rcx + 2]
+  mov [rdx], al
+  mov al, [rcx + 1]
+  mov [rdx + 1], al
+  mov al, [rcx]
+  mov [rdx + 2], al
+  add rcx, 3
+  add rdx, 3
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+begin
+  pEnd := pDst + aCount * 3;
+  while pDst < pEnd do begin
+    pDst[0] := pSrc[2];
+    pDst[1] := pSrc[1];
+    pDst[2] := pSrc[0];
+    Inc(pSrc, 3);
+    Inc(pDst, 3);
+  end;
+end;
+{$endif}
+
 procedure _separateUI8C3(pSrc, pCh0, pCh1, pCh2: PByte; aCount: NativeInt);
 {$if defined(ASMx64)}
 // RCX <- pSrc, RDX <- pCh0, R8 <- pCh1, R9 <- pCh2, [RBP + $30] <- aCount
@@ -777,7 +892,7 @@ end;
 {$else}
 var pEnd: PByte;
 begin
-  pEnd := pCh0 + aCount;
+  pEnd := pCh0 + aCount * cF32Sz;
   while pCh0 < pEnd do begin
     pDst[0] := Round(255*PSingle(pCh0)^);
     pDst[1] := Round(255*PSingle(pCh1)^);
@@ -1071,6 +1186,79 @@ begin
   _combineUI8C3ToF32(pSrc, pDst, aCount, @cBGRToGrayFactors);
 end;
 
+procedure cscvtUI8ToUI16(pSrc, pDst: PByte; aCount: NativeInt);
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  mov ebx, ecx
+  shr ecx, 3
+  jz @rest
+@L:
+  movq xmm0, [eax]
+  punpcklbw xmm0, xmm0 // byte -> word, multiplying by 257
+  movdqu [edx], xmm0
+  add eax, 8
+  add edx, 16
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 7
+  jz @end
+@Lrest:
+  movzx ebx, byte ptr [eax]
+  imul ebx, 257
+  mov [edx], bx
+  inc eax
+  add edx, 2
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  mov r9, r8
+  shr r8, 3
+  jz @rest
+@L:
+  movq xmm0, [rcx]
+  punpcklbw xmm0, xmm0 // byte -> word, multiplying by 257
+  movdqu [rdx], xmm0
+  add rcx, 8
+  add rdx, 16
+  dec r8
+  jnz @L
+@rest:
+  and r9, 7
+  jz @end
+@Lrest:
+  movzx eax, byte ptr [rcx]
+  imul eax, 257
+  mov [rdx], ax
+  inc rcx
+  add rdx, 2
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var X: PByte;
+    Y: PWord;
+begin
+  X := pSrc;
+  Y := PWord(pDst);
+  while aCount > 0 do begin
+    Y^ := 257 * X^;
+    Inc(X);
+    Inc(Y);
+    Dec(aCount);
+  end;
+end;
+{$endif}
+
 procedure cscvtUI8ToRGB24(pSrc, pDst: PByte; aCount: NativeInt);
 {$ifdef ASM}
 const
@@ -1263,25 +1451,260 @@ begin
 end;
 {$endif}
 
-procedure cscvtF32ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
-const s: Single = 255;
+procedure cscvtUI8ToF64(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 1/255;
 {$if defined(ASMx86)}
 // EAX <- pSrc, EDX <- pDst, ECX <- aCount
 asm
   push ebx
-  movss xmm1, s
+  movsd xmm2, s
   mov ebx, ecx
   shr ecx, 2
   jz @rest
-  shufps xmm1, xmm1, 0 // xmm2 <- 4 x s
+  unpcklpd xmm2, xmm2
 @L:
-  movups xmm0, [eax]
-  mulps xmm0, xmm1
-  cvtps2dq xmm0, xmm0
+  pmovzxbd xmm0, dword ptr [eax]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  movupd [edx], xmm0
+  movupd [edx + 16], xmm4
+  add eax, 4
+  add edx, 32
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movzx ebx, byte ptr [eax]
+  cvtsi2sd xmm0, ebx
+  mulsd xmm0, xmm2
+  movsd [edx], xmm0
+  inc eax
+  add edx, 8
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movsd xmm2, s
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+{$ifdef AVX}
+  vbroadcastsd ymm2, s
+@L:
+  vpmovzxbd xmm0, dword ptr [rcx]
+  vcvtdq2pd ymm0, xmm0
+  vmulpd ymm0, ymm0, ymm2
+  vmovupd [rdx], ymm0
+  add rcx, 4
+  add rdx, 32
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm2, xmm2
+@L:
+  pmovzxbd xmm0, dword ptr [rcx]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  movupd [rdx], xmm0
+  movupd [rdx + 16], xmm4
+  add rcx, 4
+  add rdx, 32
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  movzx eax, byte ptr [rcx]
+  cvtsi2sd xmm0, eax
+  mulsd xmm0, xmm2
+  movsd [rdx], xmm0
+  inc rcx
+  add rdx, 8
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var X: PByte;
+    Y: PDouble;
+    v: Double;
+begin
+  X := PByte(pSrc);
+  Y := PDouble(pDst);
+  while aCount > 0 do begin
+    v := s * X^;
+    Y^ := v;
+    Inc(X);
+    Inc(Y);
+    Dec(aCount);
+  end;
+end;
+{$endif}
+
+procedure cscvtUI16ToF64(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 1/65535;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movsd xmm2, s
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+  unpcklpd xmm2, xmm2
+@L:
+  pmovzxwd xmm0, qword ptr [eax]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  movupd [edx], xmm0
+  movupd [edx + 16], xmm4
+  add eax, 8
+  add edx, 32
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movzx ebx, word ptr [eax]
+  cvtsi2sd xmm0, ebx
+  mulsd xmm0, xmm2
+  movsd [edx], xmm0
+  add eax, 2
+  add edx, 8
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movsd xmm2, s
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+{$ifdef AVX}
+  vbroadcastsd ymm2, s
+@L:
+  vpmovzxwd xmm0, qword ptr [rcx]
+  vcvtdq2pd ymm0, xmm0
+  vmulpd ymm0, ymm0, ymm2
+  vmovupd [rdx], ymm0
+  add rcx, 8
+  add rdx, 32
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm2, xmm2
+@L:
+  pmovzxwd xmm0, qword ptr [rcx]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  movupd [rdx], xmm0
+  movupd [rdx + 16], xmm4
+  add rcx, 8
+  add rdx, 32
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  movzx eax, word ptr [rcx]
+  cvtsi2sd xmm0, eax
+  mulsd xmm0, xmm2
+  movsd [rdx], xmm0
+  add rcx, 2
+  add rdx, 8
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var X: PWord;
+    Y: PDouble;
+    v: Double;
+begin
+  X := PWord(pSrc);
+  Y := PDouble(pDst);
+  while aCount > 0 do begin
+    v := s * X^;
+    Y^ := v;
+    Inc(X);
+    Inc(Y);
+    Dec(aCount);
+  end;
+end;
+{$endif}
+
+procedure cscvtUI16ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 255/65535;
+  cMax: Double = 255;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movsd xmm2, s
+  movsd xmm3, cMax
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+  unpcklpd xmm2, xmm2
+  unpcklpd xmm3, xmm3
+@L:
+  pmovzxwd xmm0, qword ptr [eax]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  minpd xmm0, xmm3
+  minpd xmm4, xmm3
+  cvtpd2dq xmm0, xmm0
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
   packssdw xmm0, xmm0
   packuswb xmm0, xmm0
   movd [edx], xmm0
-  add eax, 16
+  add eax, 8
   add edx, 4
   dec ecx
   jnz @L
@@ -1289,60 +1712,338 @@ asm
   mov ecx, ebx
   and ecx, 3
   jz @end
-  push esi
-  mov esi, eax
 @Lrest:
-  movss xmm0, [esi]
-  mulss xmm0, xmm1
-  cvtss2si eax, xmm0
-  xor ebx, ebx
-  cmp eax, ebx
-  cmovl eax, ebx
-  mov ebx, 255
-  cmp eax, ebx
-  cmovg eax, ebx
-  mov [edx], al
-  add esi, 4
-  inc edx
+  movzx ebx, word ptr [eax]
+  cvtsi2sd xmm0, ebx
+  mulsd xmm0, xmm2
+  minsd xmm0, xmm3
+  cvtsd2si ebx, xmm0
+  mov [edx], bl
+  add eax, 2
+  add edx, 1
   dec ecx
   jnz @Lrest
-  pop esi
 @end:
   pop ebx
 end;
 {$elseif defined(ASMx64)}
+{$CODEALIGN 16}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
-  movss xmm1, s
+  movsd xmm2, s
+  movsd xmm3, cMax
   mov r9, r8
   shr r8, 2
   jz @rest
-  shufps xmm1, xmm1, 0 // xmm2 <- 4 x s
+{$ifdef AVX}
+  vbroadcastsd ymm2, s
+  vbroadcastsd ymm3, cMax
 @L:
-  movups xmm0, [rcx]
-  mulps xmm0, xmm1
-  cvtps2dq xmm0, xmm0
-  packssdw xmm0, xmm0
-  packuswb xmm0, xmm0
-  movd [rdx], xmm0
-  add rcx, 16
+  vpmovzxwd xmm0, qword ptr [rcx]
+  vcvtdq2pd ymm0, xmm0
+  vmulpd ymm0, ymm0, ymm2
+  vminpd ymm0, ymm0, ymm3
+  vcvtpd2dq xmm0, ymm0
+  vpackssdw xmm0, xmm0, xmm0
+  vpackuswb xmm0, xmm0, xmm0
+  vmovd [rdx], xmm0
+  add rcx, 8
   add rdx, 4
   dec r8
   jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm2, xmm2
+  unpcklpd xmm3, xmm3
+@L:
+  pmovzxwd xmm0, qword ptr [rcx]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  minpd xmm0, xmm3
+  minpd xmm4, xmm3
+  cvtpd2dq xmm0, xmm0
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
+  packssdw xmm0, xmm0
+  packuswb xmm0, xmm0
+  movd [rdx], xmm0
+  add rcx, 8
+  add rdx, 4
+  dec r8
+  jnz @L
+{$endif}
 @rest:
   and r9, 3
   jz @end
 @Lrest:
+  movzx eax, word ptr [rcx]
+  cvtsi2sd xmm0, eax
+  mulsd xmm0, xmm2
+  minsd xmm0, xmm3
+  cvtsd2si eax, xmm0
+  mov [rdx], al
+  add rcx, 2
+  add rdx, 1
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var X: PWord;
+    Y: PByte;
+    v: Double;
+begin
+  X := PWord(pSrc);
+  Y := PByte(pDst);
+  while aCount > 0 do begin
+    v := s * X^;
+    if v > 255 then
+      v := 255;
+    Y^ := Round(v);
+    Inc(X);
+    Inc(Y);
+    Dec(aCount);
+  end;
+end;
+{$endif}
+
+procedure cscvtUI16ToF32(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 1/65535;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movsd xmm2, s
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+  unpcklpd xmm2, xmm2
+@L:
+  pmovzxwd xmm0, qword ptr [eax]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  cvtpd2ps xmm0, xmm0
+  cvtpd2ps xmm4, xmm4
+  movlhps xmm0, xmm4
+  movups [edx], xmm0
+  add eax, 8
+  add edx, 16
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movzx ebx, word ptr [eax]
+  cvtsi2sd xmm0, ebx
+  mulsd xmm0, xmm2
+  cvtsd2ss xmm0, xmm0
+  movss [edx], xmm0
+  add eax, 2
+  add edx, 4
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movsd xmm2, s
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+{$ifdef AVX}
+  vbroadcastsd ymm2, s
+@L:
+  vpmovzxwd xmm0, qword ptr [rcx]
+  vcvtdq2pd ymm0, xmm0
+  vmulpd ymm0, ymm0, ymm2
+  vcvtpd2ps xmm0, ymm0
+  vmovups [rdx], xmm0
+  add rcx, 8
+  add rdx, 16
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm2, xmm2
+@L:
+  pmovzxwd xmm0, qword ptr [rcx]
+  movdqa xmm4, xmm0
+  psrldq xmm4, 8
+  cvtdq2pd xmm0, xmm0
+  cvtdq2pd xmm4, xmm4
+  mulpd xmm0, xmm2
+  mulpd xmm4, xmm2
+  cvtpd2ps xmm0, xmm0
+  cvtpd2ps xmm4, xmm4
+  movlhps xmm0, xmm4
+  movups [rdx], xmm0
+  add rcx, 8
+  add rdx, 16
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  movzx eax, word ptr [rcx]
+  cvtsi2sd xmm0, eax
+  mulsd xmm0, xmm2
+  cvtsd2ss xmm0, xmm0
+  movss [rdx], xmm0
+  add rcx, 2
+  add rdx, 4
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var X: PWord;
+    Y: PSingle;
+    v: Double;
+begin
+  X := PWord(pSrc);
+  Y := PSingle(pDst);
+  while aCount > 0 do begin
+    v := s * X^;
+    Y^ := v;
+    Inc(X);
+    Inc(Y);
+    Dec(aCount);
+  end;
+end;
+{$endif}
+
+procedure cscvtF32ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Single = 255;
+  cOne: Single = 1;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movss xmm1, s
+  movss xmm2, cOne
+  xorps xmm3, xmm3
+  mov ebx, ecx
+  shr ecx, 3
+  jz @rest
+  shufps xmm1, xmm1, 0
+  shufps xmm2, xmm2, 0
+@L:
+  movups xmm0, [eax]
+  movups xmm4, [eax + 16]
+  maxps xmm0, xmm3
+  maxps xmm4, xmm3
+  minps xmm0, xmm2
+  minps xmm4, xmm2
+  mulps xmm0, xmm1
+  mulps xmm4, xmm1
+  cvtps2dq xmm0, xmm0
+  cvtps2dq xmm4, xmm4
+  packssdw xmm0, xmm4
+  packuswb xmm0, xmm0
+  movq [edx], xmm0
+  add eax, 32
+  add edx, 8
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 7
+  jz @end
+@Lrest:
+  movss xmm0, [eax]
+  maxss xmm0, xmm3
+  minss xmm0, xmm2
+  mulss xmm0, xmm1
+  cvtss2si ebx, xmm0
+  mov [edx], bl
+  add eax, 4
+  inc edx
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movss xmm1, s
+  movss xmm2, cOne
+  xorps xmm3, xmm3
+  mov r9, r8
+  shr r8, 3
+  jz @rest
+{$ifdef AVX}
+  vbroadcastss ymm1, s
+  vbroadcastss ymm2, cOne
+  vxorps ymm3, ymm3, ymm3
+@L:
+  vmovups ymm0, [rcx]
+  vmaxps ymm0, ymm0, ymm3
+  vminps ymm0, ymm0, ymm2
+  vmulps ymm0, ymm0, ymm1
+  vcvtps2dq ymm0, ymm0
+  vextractf128 xmm4, ymm0, 1
+  vpackssdw xmm0, xmm0, xmm4
+  vpackuswb xmm0, xmm0, xmm0
+  vmovq [rdx], xmm0
+  add rcx, 32
+  add rdx, 8
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  shufps xmm1, xmm1, 0
+  shufps xmm2, xmm2, 0
+@L:
+  movups xmm0, [rcx]
+  movups xmm4, [rcx + 16]
+  maxps xmm0, xmm3
+  maxps xmm4, xmm3
+  minps xmm0, xmm2
+  minps xmm4, xmm2
+  mulps xmm0, xmm1
+  mulps xmm4, xmm1
+  cvtps2dq xmm0, xmm0
+  cvtps2dq xmm4, xmm4
+  packssdw xmm0, xmm4
+  packuswb xmm0, xmm0
+  movq [rdx], xmm0
+  add rcx, 32
+  add rdx, 8
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 7
+  jz @end
+@Lrest:
   movss xmm0, [rcx]
+  maxss xmm0, xmm3
+  minss xmm0, xmm2
   mulss xmm0, xmm1
   cvtss2si eax, xmm0
-  xor r8d, r8d
-  cmp eax, r8d
-  cmovl eax, r8d
-  mov r8d, 255
-  cmp eax, r8d
-  cmovg eax, r8d
-  mov [rdx], eax
+  mov [rdx], al
   add rcx, 4
   inc rdx
   dec r9
@@ -1358,15 +2059,431 @@ begin
   pEnd := pDst + aCount;
   while pDst < pEnd do begin
     v := p^;
-    if v > 1 then
+    if v >= 1 then
       pDst^ := 255
     else
-    if v < 0 then
+    if v <= 0 then
       pDSt^ := 0
     else
       pDst^ := Round(255 * v);
     Inc(p);
     Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure cscvtF32toUI16(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Single = 65535;
+  cOne: Single = 1;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movss xmm1, s
+  movss xmm2, cOne
+  xorps xmm3, xmm3
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+  shufps xmm1, xmm1, 0
+  shufps xmm2, xmm2, 0
+@L:
+  movups xmm0, [eax]
+  maxps xmm0, xmm3
+  minps xmm0, xmm2
+  mulps xmm0, xmm1
+  cvtps2dq xmm0, xmm0
+  packusdw xmm0, xmm0
+  movq [edx], xmm0
+  add eax, 16
+  add edx, 8
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movss xmm0, [eax]
+  maxss xmm0, xmm3
+  minss xmm0, xmm2
+  mulss xmm0, xmm1
+  cvtss2si ebx, xmm0
+  mov [edx], bx
+  add eax, 4
+  add edx, 2
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movss xmm1, s
+  movss xmm2, cOne
+  xorps xmm3, xmm3
+  mov r9, r8
+{$ifdef AVX}
+  shr r8, 3
+  jz @rest
+  vbroadcastss ymm1, s
+  vbroadcastss ymm2, cOne
+  vxorps ymm3, ymm3, ymm3
+@L:
+  vmovups ymm0, [rcx]
+  vmaxps ymm0, ymm0, ymm3
+  vminps ymm0, ymm0, ymm2
+  vmulps ymm0, ymm0, ymm1
+  vcvtps2dq ymm0, ymm0
+  vextractf128 xmm4, ymm0, 1
+  vpackusdw xmm0, xmm0, xmm4
+  vmovdqu [rdx], xmm0
+  add rcx, 32
+  add rdx, 16
+  dec r8
+  jnz @L
+
+  vzeroupper
+@rest:
+  and r9, 7
+{$else}
+  shr r8, 2
+  jz @rest
+  shufps xmm1, xmm1, 0
+  shufps xmm2, xmm2, 0
+@L:
+  movups xmm0, [rcx]
+  maxps xmm0, xmm3
+  minps xmm0, xmm2
+  mulps xmm0, xmm1
+  cvtps2dq xmm0, xmm0
+  packusdw xmm0, xmm0
+  movq [rdx], xmm0
+  add rcx, 16
+  add rdx, 8
+  dec r8
+  jnz @L
+@rest:
+  and r9, 3
+{$endif}
+  jz @end
+@Lrest:
+  movss xmm0, [rcx]
+  maxss xmm0, xmm3
+  minss xmm0, xmm2
+  mulss xmm0, xmm1
+  cvtss2si eax, xmm0
+  mov [rdx], ax
+  add rcx, 4
+  add rdx, 2
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var p: PSingle;
+    q: PUInt16;
+    pEnd: PByte;
+    v: Single;
+begin
+  p := PSingle(pSrc);
+  q := PUInt16(pDst);
+  pEnd := pSrc + SizeOf(Single) * aCount;
+  while PByte(p) < pEnd do begin
+    v := p^;
+    if v >= 1 then
+      q^ := 65535
+    else
+    if v <= 0 then
+      q^ := 0
+    else
+      q^ := Round(65535 * v);
+    Inc(p);
+    Inc(q);
+  end;
+end;
+{$endif}
+
+procedure cscvtF64ToUI8(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 255;
+  cOne: Double = 1;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movddup xmm1, s
+  movddup xmm2, cOne
+  xorpd xmm3, xmm3
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+@L:
+  movupd xmm0, [eax]
+  movupd xmm4, [eax + 16]
+  maxpd xmm0, xmm3
+  minpd xmm0, xmm2
+  mulpd xmm0, xmm1
+  cvtpd2dq xmm0, xmm0
+  maxpd xmm4, xmm3
+  minpd xmm4, xmm2
+  mulpd xmm4, xmm1
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
+  packssdw xmm0, xmm0
+  packuswb xmm0, xmm0
+  movd [edx], xmm0
+  add eax, 32
+  add edx, 4
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movsd xmm0, [eax]
+  maxsd xmm0, xmm3
+  minsd xmm0, xmm2
+  mulsd xmm0, xmm1
+  cvtsd2si ebx, xmm0
+  mov [edx], bl
+  add eax, 8
+  inc edx
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movsd xmm1, s
+  movsd xmm2, cOne
+  xorpd xmm3, xmm3
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+{$ifdef AVX}
+  vbroadcastsd ymm1, s
+  vbroadcastsd ymm2, cOne
+  vxorpd ymm3, ymm3, ymm3
+@L:
+  vmovupd ymm0, [rcx]
+  vmaxpd ymm0, ymm0, ymm3
+  vminpd ymm0, ymm0, ymm2
+  vmulpd ymm0, ymm0, ymm1
+  vcvtpd2dq xmm0, ymm0
+  vpackssdw xmm0, xmm0, xmm0
+  vpackuswb xmm0, xmm0, xmm0
+  vmovd [rdx], xmm0
+  add rcx, 32
+  add rdx, 4
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm1, xmm1
+  unpcklpd xmm2, xmm2
+@L:
+  movupd xmm0, [rcx]
+  movupd xmm4, [rcx + 16]
+  maxpd xmm0, xmm3
+  minpd xmm0, xmm2
+  mulpd xmm0, xmm1
+  cvtpd2dq xmm0, xmm0
+  maxpd xmm4, xmm3
+  minpd xmm4, xmm2
+  mulpd xmm4, xmm1
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
+  packssdw xmm0, xmm0
+  packuswb xmm0, xmm0
+  movd [rdx], xmm0
+  add rcx, 32
+  add rdx, 4
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  movsd xmm0, [rcx]
+  maxsd xmm0, xmm3
+  minsd xmm0, xmm2
+  mulsd xmm0, xmm1
+  cvtsd2si eax, xmm0
+  mov [rdx], al
+  add rcx, 8
+  inc rdx
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var p: PDouble;
+    pEnd: PByte;
+    v: Double;
+begin
+  p := PDouble(pSrc);
+  pEnd := pDst + aCount;
+  while pDst < pEnd do begin
+    v := p^;
+    if v >= 1 then
+      pDst^ := 255
+    else
+    if v <= 0 then
+      pDSt^ := 0
+    else
+      pDst^ := Round(255 * v);
+    Inc(p);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure cscvtF64toUI16(pSrc, pDst: PByte; aCount: NativeInt);
+const
+  s: Double = 65535;
+  cOne: Double = 1;
+{$if defined(ASMx86)}
+// EAX <- pSrc, EDX <- pDst, ECX <- aCount
+asm
+  push ebx
+  movddup xmm1, s
+  movddup xmm2, cOne
+  xorpd xmm3, xmm3
+  mov ebx, ecx
+  shr ecx, 2
+  jz @rest
+@L:
+  movupd xmm0, [eax]
+  movupd xmm4, [eax + 16]
+  maxpd xmm0, xmm3
+  minpd xmm0, xmm2
+  mulpd xmm0, xmm1
+  cvtpd2dq xmm0, xmm0
+  maxpd xmm4, xmm3
+  minpd xmm4, xmm2
+  mulpd xmm4, xmm1
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
+  packusdw xmm0, xmm0
+  movq [edx], xmm0
+  add eax, 32
+  add edx, 8
+  dec ecx
+  jnz @L
+@rest:
+  mov ecx, ebx
+  and ecx, 3
+  jz @end
+@Lrest:
+  movsd xmm0, [eax]
+  maxsd xmm0, xmm3
+  minsd xmm0, xmm2
+  mulsd xmm0, xmm1
+  cvtsd2si ebx, xmm0
+  mov [edx], bx
+  add eax, 8
+  add edx, 2
+  dec ecx
+  jnz @Lrest
+@end:
+  pop ebx
+end;
+{$elseif defined(ASMx64)}
+{$CODEALIGN 16}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  movsd xmm1, s
+  movsd xmm2, cOne
+  xorpd xmm3, xmm3
+  mov r9, r8
+  shr r8, 2
+  jz @rest
+{$ifdef AVX}
+  vbroadcastsd ymm1, s
+  vbroadcastsd ymm2, cOne
+  vxorpd ymm3, ymm3, ymm3
+@L:
+  vmovupd ymm0, [rcx]
+  vmaxpd ymm0, ymm0, ymm3
+  vminpd ymm0, ymm0, ymm2
+  vmulpd ymm0, ymm0, ymm1
+  vcvtpd2dq xmm0, ymm0
+  vpackusdw xmm0, xmm0, xmm0
+  vmovq [rdx], xmm0
+  add rcx, 32
+  add rdx, 8
+  dec r8
+  jnz @L
+
+  vzeroupper
+{$else}
+  unpcklpd xmm1, xmm1
+  unpcklpd xmm2, xmm2
+@L:
+  movupd xmm0, [rcx]
+  movupd xmm4, [rcx + 16]
+  maxpd xmm0, xmm3
+  minpd xmm0, xmm2
+  mulpd xmm0, xmm1
+  cvtpd2dq xmm0, xmm0
+  maxpd xmm4, xmm3
+  minpd xmm4, xmm2
+  mulpd xmm4, xmm1
+  cvtpd2dq xmm4, xmm4
+  punpcklqdq xmm0, xmm4
+  packusdw xmm0, xmm0
+  movq [rdx], xmm0
+  add rcx, 32
+  add rdx, 8
+  dec r8
+  jnz @L
+{$endif}
+@rest:
+  and r9, 3
+  jz @end
+@Lrest:
+  movsd xmm0, [rcx]
+  maxsd xmm0, xmm3
+  minsd xmm0, xmm2
+  mulsd xmm0, xmm1
+  cvtsd2si eax, xmm0
+  mov [rdx], ax
+  add rcx, 8
+  add rdx, 2
+  dec r9
+  jnz @Lrest
+@end:
+end;
+{$else}
+var p: PDouble;
+    q: PUInt16;
+    pEnd: PByte;
+    v: Double;
+begin
+  p := PDouble(pSrc);
+  q := PUInt16(pDst);
+  pEnd := pSrc + SizeOf(Double) * aCount;
+  while PByte(p) < pEnd do begin
+    v := p^;
+    if v >= 1 then
+      q^ := 65535
+    else
+    if v <= 0 then
+      q^ := 0
+    else
+      q^ := Round(65535 * v);
+    Inc(p);
+    Inc(q);
   end;
 end;
 {$endif}
@@ -2115,6 +3232,27 @@ begin
   if not Assigned(aDst) then
     aDst := TNDAImg<Byte>.Create(aSrc.Width, aSrc.Height);
   _CSCvt(cscvtF32ToUI8, aSrc, aDst);
+end;
+
+procedure ColorConvert(const aSrc: IImage<Single>; var aDst: IImage<Word>);
+begin
+  if not Assigned(aDst) then
+    aDst := TNDAImg<Word>.Create(aSrc.Width, aSrc.Height);
+  _CSCvt(cscvtF32toUI16, aSrc, aDst);
+end;
+
+procedure ColorConvert(const aSrc: IImage<Double>; var aDst: IImage<Byte>);
+begin
+  if not Assigned(aDst) then
+    aDst := TNDAImg<Byte>.Create(aSrc.Width, aSrc.Height);
+  _CSCvt(cscvtF64ToUI8, aSrc, aDst);
+end;
+
+procedure ColorConvert(const aSrc: IImage<Double>; var aDst: IImage<Word>);
+begin
+  if not Assigned(aDst) then
+    aDst := TNDAImg<Word>.Create(aSrc.Width, aSrc.Height);
+  _CSCvt(cscvtF64toUI16, aSrc, aDst);
 end;
 
 procedure HueSeparate(const aSrc: IImage<TRGB24>; var aDst: IImage<Single>);

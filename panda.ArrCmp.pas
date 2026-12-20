@@ -18,6 +18,14 @@ procedure ndaThreshold(const aA: INDArray<Byte>; aT: Byte; var aRes: INDArray<By
 
 function ndaAllIsFinite(const aA: INDArray<Single>): Boolean; inline; overload;
 function ndaAllIsFinite(const aA: INDArray<Double>): Boolean; inline; overload;
+function ndaAllIsFinite(const aA: INDArray<TCmplx128>): Boolean; inline; overload;
+
+/// <summary>Returns True when every Double element is within inclusive aMin..aMax.</summary>
+/// <remarks>aMin must not exceed aMax. NaN elements fail; infinities follow the
+/// bound comparisons. Empty arrays return True. Supports scalar arrays and signed
+/// strides. Reads borrowed storage in O(element count) time without copying it;
+/// multidimensional traversal may allocate iterators. Allocation errors propagate.</remarks>
+function ndaAllInRange(const aA: INDArray<Double>; aMin, aMax: Double): Boolean;
 
 {$region 'low-level functions'}
 
@@ -26,6 +34,7 @@ type
 
 function _IsFinite_F32(pValues: PByte; aCount, aStep: NativeInt): Boolean;
 function _IsFinite_F64(pValues: PByte; aCount, aStep: NativeInt): Boolean;
+function _IsFinite_C128(pValues: PByte; aCount, aStep: NativeInt): Boolean;
 
 function _AllIsFinite(const aA: INDArray; aPred: TFinitePredicate): Boolean;
 
@@ -141,14 +150,47 @@ end;
 
 {$region 'Predicates'}
 
-function IsFinite(const aValue: Single): Boolean; inline; overload;
+function _InRange_F64(pValues: PByte; aCount, aStep: NativeInt;
+  aMin, aMax: Double): Boolean;
+var pEnd: PByte;
+    v: Double;
 begin
-  Result := not (IsNan(aValue) or IsInfinite(aValue));
+  pEnd := pValues + aCount * aStep;
+  while pValues <> pEnd do begin
+    v := PDouble(pValues)^;
+    if not ((v >= aMin) and (v <= aMax)) then exit(False);
+    Inc(pValues, aStep);
+  end;
+  Result := True;
 end;
 
-function IsFinite(const aValue: Double): Boolean; inline; overload;
+function ndaAllInRange(const aA: INDArray<Double>; aMin, aMax: Double): Boolean;
+var it: TNDASliceIt;
+    nDim: Integer;
+    count, step: NativeInt;
 begin
-  Result := not (IsNan(aValue) or IsInfinite(aValue));
+  Assert(aMin <= aMax);
+
+  if aA.Size = 0 then exit(True);
+  if (aA.Flags and NDAF_C_CONTIGUOUS) <> 0 then
+    exit(_InRange_F64(aA.Data, aA.Size, SizeOf(Double), aMin, aMax));
+
+  nDim := aA.NDim;
+  if nDim = 0 then
+    exit(_InRange_F64(aA.Data, 1, SizeOf(Double), aMin, aMax));
+  if nDim = 1 then
+    exit(_InRange_F64(aA.Data, aA.Shape[0], aA.Strides[0], aMin, aMax));
+
+  it := TNDASliceIt.Create(aA, 0, nDim - 2);
+  try
+    count := aA.Shape[nDim - 1];
+    step := aA.Strides[nDim - 1];
+    while it.MoveNext do
+      if not _InRange_F64(it.CurrentSlice.Data, count, step, aMin, aMax) then exit(False);
+    Result := True;
+  finally
+    it.Free;
+  end;
 end;
 
 function _IsFinite_F32(pValues: PByte; aCount, aStep: NativeInt): Boolean;
@@ -168,6 +210,17 @@ begin
   pEnd := pValues + aCount * aStep;
   while pValues <> pEnd do begin
     if not IsFinite(PDouble(pValues)^) then exit(False);
+    Inc(pValues, aStep);
+  end;
+  Result := True;
+end;
+
+function _IsFinite_C128(pValues: PByte; aCount, aStep: NativeInt): Boolean;
+var pEnd: PByte;
+begin
+  pEnd := pValues + aCount * aStep;
+  while pValues <> pEnd do begin
+    if not IsFinite(PCmplx128(pValues)^) then exit(False);
     Inc(pValues, aStep);
   end;
   Result := True;
@@ -206,6 +259,11 @@ end;
 function ndaAllIsFinite(const aA: INDArray<Double>): Boolean;
 begin
   Result := _AllIsFinite(aA, _IsFinite_F64);
+end;
+
+function ndaAllIsFinite(const aA: INDArray<TCmplx128>): Boolean;
+begin
+  Result := _AllIsFinite(aA, _IsFinite_C128);
 end;
 
 {$endregion}

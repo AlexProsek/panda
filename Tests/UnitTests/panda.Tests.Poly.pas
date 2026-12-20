@@ -5,6 +5,7 @@ interface
 uses
     TestFramework
   , panda.Nums
+  , panda.NumsQP
   , panda.Poly
   , panda.Tests.NDATestCase
   ;

@@ -5,6 +5,7 @@ interface
 uses
     TestFramework
   , System.SysUtils
+  , System.Math
   , panda.Tests.NDATestCase
   , panda.Nums
   ;
@@ -20,6 +21,13 @@ type
     procedure DivCmplx64;
 
     procedure DivCmplx128;
+  end;
+
+  TNumUtilsTests = class(TNDATestCase)
+  published
+    procedure IsFiniteF32;
+    procedure IsFiniteF64;
+    procedure IsFiniteC128;
   end;
 
 implementation
@@ -85,8 +93,58 @@ end;
 
 {$endregion}
 
+{$region 'TNumUtilsTests'}
+
+procedure TNumUtilsTests.IsFiniteF32;
+var a: Single;
+begin
+  a := 1;
+  CheckTrue(IsFinite(a));
+
+  a := Infinity;
+  CheckFalse(IsFinite(a));
+
+  a := NaN;
+  CheckFalse(IsFinite(a));
+end;
+
+procedure TNumUtilsTests.IsFiniteF64;
+var a: Double;
+begin
+  a := 1;
+  CheckTrue(IsFinite(a));
+
+  a := Infinity;
+  CheckFalse(IsFinite(a));
+
+  a := NaN;
+  CheckFalse(IsFinite(a));
+end;
+
+procedure TNumUtilsTests.IsFiniteC128;
+var a: TCmplx128;
+begin
+  a.Init(1, -2);
+  CheckTrue(IsFinite(a));
+
+  a.Init(Infinity, 0);
+  CheckFalse(IsFinite(a));
+
+  a.Init(NaN, -3);
+  CheckFalse(IsFinite(a));
+
+  a.Init(3, Infinity);
+  CheckFalse(IsFinite(a));
+
+  a.Init(0, NaN);
+  CheckFalse(IsFinite(a));
+end;
+
+{$endregion}
+
 initialization
 
-  RegisterTest(TCmplxTests.Suite)
+  RegisterTest(TCmplxTests.Suite);
+  RegisterTest(TNumUtilsTests.Suite);
 
 end.

@@ -964,27 +964,29 @@ asm
   dec eax
   mov [edi], eax //q_j <- q - 1
   mov [esp + $10], 0 //i <- 0
+  mov [esp + $18], 0 //carry <- 0
   mov ecx, [esp + $4]
   mov [esp + $14], ecx //(i + j) <- j
-@1D6: //addition
-  mov ecx, [esp + $10]
-  cmp ecx, nB
-  jae @D7
-  mov eax, 0
-@2D6:
+@1D6: //Add back v, retaining carry from both additions.
+  mov ecx, [esp + $14] //ECX <- (i + j)
+  mov eax, [esi + 4 * ecx]
+  add eax, [esp + $18]
+  mov edx, 0
+  adc edx, 0
   mov ecx, [esp + $10]
   mov ebx, [esp]
-  add eax, [ebx + 4 * ecx] //EAX += v_{i}
-  mov ecx, [esp + $14] //ECX <- (i + j)
-  add eax, [esi + 4 * ecx] //EAX += u_{i + j}
+  add eax, [ebx + 4 * ecx]
+  adc edx, 0
+  mov ecx, [esp + $14]
   mov [esi + 4 * ecx], eax
+  mov [esp + $18], edx
   inc [esp + $10] //Inc(i)
   inc [esp + $14] //Inc(i + j)
-  jnc @1D6
-  mov eax, 1
   mov ecx, [esp + $10]
   cmp ecx, nB
-  jna @2D6 //if i <= nB then @2D6
+  jb @1D6
+  mov ecx, [esp + $14]
+  add [esi + 4 * ecx], edx
 @D7: //j-loop
   mov ecx, [esp + $4]
   dec ecx
@@ -1091,27 +1093,28 @@ asm
   dec rax
   mov [rdi], rax //q_j <- q - 1
   mov r12, 0 //i <- 0
+  mov r10, 0 //carry <- 0
   mov rcx, [rsp + $8]
   mov r11, rcx //(i + j) <- j
-@1D6: //addition
-  mov rcx, r12
-  cmp rcx, nB
-  jae @D7
-  mov rax, 0
-@2D6:
+@1D6: //Add back v, retaining carry from both additions.
+  mov rcx, r11 //RCX <- (i + j)
+  mov rax, [rsi + 8 * rcx]
+  add rax, r10
+  mov r10, 0
+  adc r10, 0
   mov rcx, r12
   mov rbx, [rsp]
-  add rax, [rbx + 8 * rcx] //RAX += v_{i}
-  mov rcx, r11 //RCX <- (i + j)
-  add rax, [rsi + 8 * rcx] //RAX += u_{i + j}
+  add rax, [rbx + 8 * rcx]
+  adc r10, 0
+  mov rcx, r11
   mov [rsi + 8 * rcx], rax
   inc r12 //Inc(i)
   inc r11 //Inc(i + j)
-  jnc @1D6
-  mov rax, 1
   mov rcx, r12
   cmp rcx, nB
-  jna @2D6 //if i <= nB then @2D6
+  jb @1D6
+  mov rcx, r11
+  add [rsi + 8 * rcx], r10
 @D7: //j-loop
   mov rcx, [rsp + $8]
   dec rcx
@@ -1156,16 +1159,23 @@ begin
       carry := 1 xor pair[1];
       pU^ := pair[0]; //U_{j+i} - (q * v_i) mod cBase
     end;
-    Inc(pU);
-    pU^ := pU^ - PCardinal(PByte(@tmp2) + wsz)^ - Cardinal(carry);
+    pU := PCardinal(pA + (J + nB) * wsz);
+    tmp := UInt64(pU^) + cBase - PCardinal(PByte(@tmp2) + wsz)^ - Cardinal(carry);
+    pU^ := Cardinal(tmp);
     PCardinal(pQ)^ := Cardinal(q);
-    if carry < 0 then begin
+    if tmp < cBase then begin
       Dec(PCardinal(pQ)^, 1);
       carry := 0;
-      for I := 0 to nB - 1 do begin
+      I := 0;
+      while I < nB do begin
         pU := PCardinal(pA + (J + I) * wsz);
-        tmp := Cardinal(pU^) + PCardinal(pB + I * wsz)^;
+        tmp := UInt64(pU^) + PCardinal(pB + I * wsz)^ + Cardinal(carry);
+        pU^ := Cardinal(tmp);
+        carry := Integer(tmp shr 32);
+        Inc(I);
       end;
+      pU := PCardinal(pA + (J + nB) * wsz);
+      pU^ := Cardinal(UInt64(pU^) + Cardinal(carry));
     end;
     Dec(PCardinal(pQ));
   end;

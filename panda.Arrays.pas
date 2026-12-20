@@ -3138,19 +3138,31 @@ begin
   fCvtFuncs := TDictionary<TPair<PTypeInfo, PTypeInfo>, TIPProcVV>.Create;
 
 
+  AddCvtFunc<Byte, Integer>(cvt_UI8I32);
+  AddCvtFunc<Byte, Int64>(cvt_UI8I64);
+  AddCvtFunc<Word, Integer>(cvt_UI16I32);
+  AddCvtFunc<Word, Int64>(cvt_UI16I64);
+
   AddCvtFunc<Byte,    Single>(cvt_UI8F32);
 
+  AddCvtFunc<Integer,      Byte>(cvt_I32UI8);
+  AddCvtFunc<Integer,      Word>(cvt_I32UI16);
   AddCvtFunc<Integer,    Single>(cvt_I32F32);
   AddCvtFunc<Integer,    Double>(cvt_I32F64);
   AddCvtFunc<Integer,     Int64>(cvt_I32I64);
   AddCvtFunc<Integer, TCmplx128>(cvt_I32C128);
 
+  AddCvtFunc<Int64,        Byte>(cvt_I64UI8);
+  AddCvtFunc<Int64,        Word>(cvt_I64UI16);
+  AddCvtFunc<Int64,      Single>(cvt_I64F32);
   AddCvtFunc<Int64,      Double>(cvt_I64F64);
   AddCvtFunc<Int64,   TCmplx128>(cvt_I64C128);
 
   AddCvtFunc<Single,       Byte>(cvt_F32UI8);
   AddCvtFunc<Single,     Double>(cvt_F32F64);
 
+  AddCvtFunc<Double,       Byte>(cvt_F64UI8);
+  AddCvtFunc<Double,       Word>(cvt_F64UI16);
   AddCvtFunc<Double,     Single>(cvt_F64F32);
   AddCvtFunc<Double,  TCmplx128>(cvt_F64C128);
 

@@ -512,8 +512,7 @@ begin
   // div = div + [p(:,[1:w-1],1) zeros(h,1)] - [zeros(h,1) p(:,[1:w-1],1)]
   p := PSingle(aA);
   pRes := PSingle(aDiv);
-  count := fW * fH;
-  VecAddInPlace(pRes, p, fW, fW, count);
+  VecAddInPlace(pRes, p, fW, fW, fH);
   Inc(pRes);
   for I := 0 to fH - 1 do begin
     AddDiffTo(p, pRes, fW - 2);
@@ -524,7 +523,7 @@ begin
   pRes := PSingle(aDiv);
   Inc(p, fW - 2);
   Inc(pRes, fW - 1);
-  VecSubInPlace(pRes, p, fW, fW, count);
+  VecSubInPlace(pRes, p, fW, fW, fH);
 end;
 
 class procedure TTVFilter2DF32.Normalize(pX, pY: PSingle; aCount: NativeInt);

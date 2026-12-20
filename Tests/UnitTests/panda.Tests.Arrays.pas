@@ -22,7 +22,7 @@ uses
   ;
 
 type
-  TManagedBufferTests = class(TTestCase)
+  TManagedBufferTests = class(TNDATestCase)
   protected
     fDestroyed: Integer;
     procedure CheckLifetime(aAlignment: Integer; aFill: Boolean);
@@ -318,7 +318,21 @@ type
   end;
 
   TNDACvtTests = class(TNDATestCase)
+  protected
+    procedure CheckImageConversion<T, U>(const aSource: array of T;
+      const aExpected: array of U);
   published
+    procedure CvtUI8I32;
+    procedure CvtUI8I64;
+    procedure CvtUI16I32;
+    procedure CvtUI16I64;
+    procedure CvtI32UI8;
+    procedure CvtI32UI16;
+    procedure CvtI64UI8;
+    procedure CvtI64UI16;
+    procedure CvtF64UI8;
+    procedure CvtF64UI16;
+    procedure CvtI64F32;
     procedure CvtF32F64;
     procedure TryCvtI32I64_NullRes;
     procedure TryCvtI32I64_NotNullRes;
@@ -374,6 +388,8 @@ begin
   inherited Create([3], aValue, aAlignment);
   raise EAbort.Create('Test constructor failure after managed values are assigned');
 end;
+
+{$region 'TManagedBufferTests'}
 
 procedure TManagedBufferTests.CheckLifetime(aAlignment: Integer; aFill: Boolean);
 var M: INDArray<IInterface>;
@@ -481,7 +497,9 @@ begin
   CheckConstructorFailure(64);
 end;
 
-{$region 'TTensorTests'}
+{$endregion}
+
+{$region 'TArrayTests'}
 
 procedure TArrayTests.ArrayConstr1D;
 var t: INDArray<Integer>;
@@ -1516,12 +1534,12 @@ procedure TArrayTests.SetT3_SpanIntSet_ScalarVal;
 var a: INDArray<Integer>;
     t: TArray<TArray<TArray<Integer>>>;
 begin
-//  a := TNDAUt.AsArray<Integer>([1], [1,1,1]);
-//  a[[NDISpan(0,0), NDI(0), NDISet([0])]] := TNDAUt.Scalar<Integer>(10);
-//
-//  CheckTrue(TNDAUt.TryAsDynArray3D<Integer>(a, t));
-//  CheckEquals(1, Length(t));
-//  CheckEquals([10], t[0, 0]);
+  a := TNDAUt.AsArray<Integer>([1], [1,1,1]);
+  a[[NDISpan(0,0), NDI(0), NDISet([0])]] := TNDAUt.Scalar<Integer>(10);
+
+  CheckTrue(TNDAUt.TryAsDynArray3D<Integer>(a, t));
+  CheckEquals(1, Length(t));
+  CheckEquals([10], t[0, 0]);
 
   a := TNDAUt.AsArray<Integer>([1, 2], [2, 1, 1]);
   a[[NDISpan(0, 1), NDI(0), NDISet([0])]] := TNDAUt.Scalar<Integer>(10);
@@ -1802,6 +1820,41 @@ begin
 
   b := a[[NDIAll, NDIAll, NDI(0)]];
   CheckTrue((b.Flags and NDAF_C_CONTIGUOUS) = 0);
+end;
+
+procedure TArrayTests.PackReversedAllSizes;
+const Sizes: array[0..5] of Integer = (1,2,4,8,16,3);
+var src, dst: TBytes;
+    itemSize, I, J: Integer;
+begin
+  for itemSize in Sizes do begin
+    SetLength(src, 5*itemSize);
+    SetLength(dst, 3*itemSize);
+    for I := 0 to 4 do
+      for J := 0 to itemSize - 1 do
+        src[I*itemSize + J] := I + 1;
+
+    PackBytes(@src[4*itemSize], PByte(dst), 3, -2*itemSize, itemSize);
+
+    for I := 0 to 2 do
+      for J := 0 to itemSize - 1 do
+        CheckEquals(5 - 2*I, dst[I*itemSize + J]);
+  end;
+end;
+
+procedure TArrayTests.GetPackedReversed2D;
+var A: INDArray<Integer>;
+    buffer: TBytes;
+    data: PInteger;
+    I: Integer;
+begin
+  A := TNDAUt.AsArray<Integer>([1,2,3,4,5,6], [2,3]);
+  A := A[[NDISpan(1,0,-1), NDISpan(2,0,-1)]];
+
+  data := PInteger(GetPackedDataPtr(A, buffer));
+
+  for I := 0 to 5 do
+    CheckEquals(6 - I, PInteger(PByte(data) + I*SizeOf(Integer))^);
 end;
 
 {$endregion}
@@ -4221,6 +4274,123 @@ end;
 
 {$region 'TNDACvtTests'}
 
+procedure TNDACvtTests.CheckImageConversion<T, U>(const aSource: array of T;
+  const aExpected: array of U);
+var source: INDArray<T>;
+    actual, backing: INDArray<U>;
+    I: NativeInt;
+begin
+  source := TNDAUt.AsArray<T>(aSource);
+
+  actual := TNDAUt.AsType<U>(source);
+
+  I := 0;
+  while I < Length(aExpected) do begin
+    CheckTrue(CompareMem(actual.Data + I * SizeOf(U), @aExpected[I], SizeOf(U)));
+    Inc(I);
+  end;
+
+  backing := TNDAUt.Empty<U>([2 * Length(aSource)]);
+  actual := backing[[NDISpan(2 * (Length(aSource) - 1), 0, -2)]];
+  source := source[[NDISpan(Length(aSource) - 1, 0, -1)]];
+
+  CheckTrue(TNDAUt.TryAsType<U>(source, actual));
+
+  CheckTrue(actual.Data = backing.Data + 2 * (Length(aSource) - 1) * SizeOf(U));
+  I := 0;
+  while I < Length(aExpected) do begin
+    CheckTrue(CompareMem(backing.Data + 2 * I * SizeOf(U), @aExpected[I], SizeOf(U)));
+    Inc(I);
+  end;
+end;
+
+procedure TNDACvtTests.CvtUI8I32;
+begin
+  CheckImageConversion<Byte, Integer>([0, 1, 127, 128, 254, 255], [0, 1, 127, 128, 254, 255]);
+end;
+
+procedure TNDACvtTests.CvtUI8I64;
+begin
+  CheckImageConversion<Byte, Int64>([0, 1, 127, 128, 254, 255], [0, 1, 127, 128, 254, 255]);
+end;
+
+procedure TNDACvtTests.CvtUI16I32;
+begin
+  CheckImageConversion<Word, Integer>([0, 1, 255, 256, 32768, 65535], [0, 1, 255, 256, 32768, 65535]);
+end;
+
+procedure TNDACvtTests.CvtUI16I64;
+begin
+  CheckImageConversion<Word, Int64>([0, 1, 255, 256, 32768, 65535], [0, 1, 255, 256, 32768, 65535]);
+end;
+
+procedure TNDACvtTests.CvtI32UI8;
+begin
+  CheckImageConversion<Integer, Byte>(
+    [Low(Integer), -1, 0, 1, 254, 255, 256, High(Integer)],
+    [0, 0, 0, 1, 254, 255, 255, 255]);
+end;
+
+procedure TNDACvtTests.CvtI32UI16;
+begin
+  CheckImageConversion<Integer, Word>(
+    [Low(Integer), -1, 0, 1, 65534, 65535, 65536, High(Integer)],
+    [0, 0, 0, 1, 65534, 65535, 65535, 65535]);
+end;
+
+procedure TNDACvtTests.CvtI64UI8;
+begin
+  CheckImageConversion<Int64, Byte>(
+    [Low(Int64), -1, 0, 1, 254, 255, 256, High(Int64)],
+    [0, 0, 0, 1, 254, 255, 255, 255]);
+end;
+
+procedure TNDACvtTests.CvtI64UI16;
+begin
+  CheckImageConversion<Int64, Word>(
+    [Low(Int64), -1, 0, 1, 65534, 65535, 65536, High(Int64)],
+    [0, 0, 0, 1, 65534, 65535, 65535, 65535]);
+end;
+
+procedure TNDACvtTests.CvtF64UI8;
+begin
+  CheckImageConversion<Double, Byte>(
+    [-1E300, -1, 0, 0.5, 1.5, 2.5, 254.5, 255, 1E300],
+    [0, 0, 0, 0, 2, 2, 254, 255, 255]);
+end;
+
+procedure TNDACvtTests.CvtF64UI16;
+begin
+  CheckImageConversion<Double, Word>(
+    [-1E300, -1, 0, 0.5, 1.5, 2.5, 65534.5, 65535, 1E300],
+    [0, 0, 0, 0, 2, 2, 65534, 65535, 65535]);
+end;
+
+procedure TNDACvtTests.CvtI64F32;
+var values: TArray<Int64>;
+    expected: TArray<Single>;
+    v: Double;
+    I: NativeInt;
+begin
+  values := TArray<Int64>.Create(Low(Int64), -1, 0, 1,
+    (Int64(1) shl 62) + (Int64(1) shl 38) + 1, High(Int64));
+  SetLength(expected, Length(values));
+  I := 0;
+  while I < Length(values) do begin
+    v := values[I];
+    expected[I] := v;
+    Inc(I);
+  end;
+
+  CheckImageConversion<Int64, Single>(values, expected);
+
+  // The Double intermediate rounds this value to the exact Single midpoint.
+  CheckImageConversion<Int64, Single>(
+    [(Int64(1) shl 62) + (Int64(1) shl 38) + 1], [Single(Int64(1) shl 62)]);
+end;
+
+
+
 procedure TNDACvtTests.CvtF32F64;
 var a: INDArray<Single>;
     b: INDArray<Double>;
@@ -4286,41 +4456,6 @@ begin
 end;
 
 {$endregion}
-
-procedure TArrayTests.PackReversedAllSizes;
-const Sizes: array[0..5] of Integer = (1,2,4,8,16,3);
-var src, dst: TBytes;
-    itemSize, I, J: Integer;
-begin
-  for itemSize in Sizes do begin
-    SetLength(src, 5*itemSize);
-    SetLength(dst, 3*itemSize);
-    for I := 0 to 4 do
-      for J := 0 to itemSize - 1 do
-        src[I*itemSize + J] := I + 1;
-
-    PackBytes(@src[4*itemSize], PByte(dst), 3, -2*itemSize, itemSize);
-
-    for I := 0 to 2 do
-      for J := 0 to itemSize - 1 do
-        CheckEquals(5 - 2*I, dst[I*itemSize + J]);
-  end;
-end;
-
-procedure TArrayTests.GetPackedReversed2D;
-var A: INDArray<Integer>;
-    buffer: TBytes;
-    data: PInteger;
-    I: Integer;
-begin
-  A := TNDAUt.AsArray<Integer>([1,2,3,4,5,6], [2,3]);
-  A := A[[NDISpan(1,0,-1), NDISpan(2,0,-1)]];
-
-  data := PInteger(GetPackedDataPtr(A, buffer));
-
-  for I := 0 to 5 do
-    CheckEquals(6 - I, PInteger(PByte(data) + I*SizeOf(Integer))^);
-end;
 
 initialization
 

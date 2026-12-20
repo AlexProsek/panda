@@ -20,6 +20,16 @@ type
     procedure Cvt_F64F32;
   end;
 
+  TClipTests = class(TNDAPerformanceTestCase)
+  published
+    procedure Clip_I32UI8;
+    procedure Clip_I32UI16;
+    procedure Clip_I64UI8;
+    procedure Clip_I64UI16;
+    procedure Clip_F64UI8;
+    procedure Clip_F64UI16;
+  end;
+
   TNormZeroTests = class(TNDAPerformanceTestCase)
   published
     procedure NormZero_F32;
@@ -128,6 +138,160 @@ end;
 
 {$endregion}
 
+{$region 'TClipTests'}
+
+procedure TClipTests.Clip_I32UI8;
+var x: TArray<Integer>;
+    y: TArray<Byte>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := Low(Integer);
+      1: x[I] := I and 255;
+      2: x[I] := High(Integer);
+    end;
+    Inc(I);
+  end;
+
+  clip(PInteger(x), PByte(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PInteger(x), PByte(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+procedure TClipTests.Clip_I32UI16;
+var x: TArray<Integer>;
+    y: TArray<Word>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := Low(Integer);
+      1: x[I] := I and 65535;
+      2: x[I] := High(Integer);
+    end;
+    Inc(I);
+  end;
+
+  clip(PInteger(x), PWord(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PInteger(x), PWord(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+procedure TClipTests.Clip_I64UI8;
+var x: TArray<Int64>;
+    y: TArray<Byte>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := Low(Int64);
+      1: x[I] := I and 255;
+      2: x[I] := High(Int64);
+    end;
+    Inc(I);
+  end;
+
+  clip(PInt64(x), PByte(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PInt64(x), PByte(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+procedure TClipTests.Clip_I64UI16;
+var x: TArray<Int64>;
+    y: TArray<Word>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := Low(Int64);
+      1: x[I] := I and 65535;
+      2: x[I] := High(Int64);
+    end;
+    Inc(I);
+  end;
+
+  clip(PInt64(x), PWord(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PInt64(x), PWord(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+procedure TClipTests.Clip_F64UI8;
+var x: TArray<Double>;
+    y: TArray<Byte>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := -1E300;
+      1: x[I] := (I and 254) + 0.5;
+      2: x[I] := 1E300;
+    end;
+    Inc(I);
+  end;
+
+  clip(PDouble(x), PByte(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PDouble(x), PByte(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+procedure TClipTests.Clip_F64UI16;
+var x: TArray<Double>;
+    y: TArray<Word>;
+    I: Integer;
+const N = 10000000;
+begin
+  SetLength(x, N);
+  SetLength(y, N);
+  I := 0;
+  while I < N do begin
+    case I mod 3 of
+      0: x[I] := -1E300;
+      1: x[I] := (I and 65534) + 0.5;
+      2: x[I] := 1E300;
+    end;
+    Inc(I);
+  end;
+
+  clip(PDouble(x), PWord(y), Length(x)); // warm-up
+
+  SWStart;
+  DoTestLoop(procedure begin clip(PDouble(x), PWord(y), Length(x)) end, 10);
+  SWStop;
+end;
+
+{$endregion}
+
 {$region 'TNormZeroTests'}
 
 procedure TNormZeroTests.NormZero_F32;
@@ -165,6 +329,7 @@ end;
 initialization
 
   RegisterTest(TCVCvtTests.Suite);
+  RegisterTest(TClipTests.Suite);
   RegisterTest(TNormZeroTests.Suite);
 
 end.

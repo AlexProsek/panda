@@ -29,7 +29,9 @@ uses
   panda.ImgProc.VCLImages in '..\..\ImgProc\panda.ImgProc.VCLImages.pas',
   panda.ImgProc.RLE in '..\..\ImgProc\panda.ImgProc.RLE.pas',
   panda.Filters.BoxFilter in '..\panda.Filters.BoxFilter.pas',
-  panda.Filters.GuidedFilter in '..\panda.Filters.GuidedFilter.pas';
+  panda.Filters.GuidedFilter in '..\panda.Filters.GuidedFilter.pas',
+  panda.Filters.Tests.FilterKernels in 'panda.Filters.Tests.FilterKernels.pas',
+  panda.Filters.Kernels in '..\panda.Filters.Kernels.pas';
 
 {$R *.RES}
 

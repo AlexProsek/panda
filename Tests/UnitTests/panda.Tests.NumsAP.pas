@@ -26,6 +26,7 @@ type
     procedure TestMultiply;
     procedure TestLongDivision;
     procedure TestLongDiv2;
+    procedure TestLongDivisionAddBack;
     procedure TestShortDivision;
     procedure TestShortMod;
     procedure TestLongMod;
@@ -49,6 +50,7 @@ type
     procedure TestToDoubleCvt;
     procedure TestFloor;
     procedure TestCeil;
+    procedure TryAsNativeInt;
   end;
 
   TBigRationalTests = class(TNDATestCase)
@@ -72,10 +74,23 @@ type
   TBigRealTests = class(TNDATestCase)
   published
     procedure TestInitFromDouble;
+    procedure TestInitFromDoubleSubnormal;
+    procedure TestInitFromDoubleSubnormal128;
     procedure TestInitFromDigits;
     procedure TestCvtFromBigInt;
     procedure TestInitRational;
     procedure TestAsDouble;
+    procedure TestTryAsDoubleSubnormal;
+    procedure TestTryAsDoubleSubnormalNegative;
+    procedure TestTryAsDoubleSubnormalRoundUp;
+    procedure TestTryAsDoubleSubnormalRoundDown;
+    procedure TestTryAsDoubleSubnormalUnderflowRoundUp;
+    procedure TestTryAsDoubleSubnormalUnderflowHalf;
+    procedure TestTryAsDoubleSubnormalUnderflowAboveHalf;
+    procedure TestTryAsDoubleSubnormalAboveEvenHalf;
+    procedure TestTryAsDoubleSubnormalNormalBoundary;
+    procedure TestTryAsDoubleSubnormalUnderflowNegative;
+    procedure TestTryAsDoubleNormal;
     procedure TestAddPosDbl;
     procedure TestAddNegDbl;
     procedure TestAddPosQuad;
@@ -127,6 +142,7 @@ type
     procedure DecimalStrNegExp;
     procedure DecimalStrPosExp;
     procedure TestNewtonIntDiv;
+    procedure TestMul2Exp;
   end;
 
 function GetFraction(const aV: TReal): TArray<UInt64>;
@@ -236,6 +252,24 @@ begin
   c := a div b;
   CheckEquals(2, c[0]);
   CheckEquals(1, c[1]);
+end;
+
+procedure TBigIntegerTests.TestLongDivisionAddBack;
+var n, a, b, q, r, expectedQ, expectedR: TInteger;
+begin
+  n := TInteger.Power(2, 256);
+  a := (n - TInteger.Power(2, 128)) shl 320;
+  b := n - TInteger.Power(2, 127);
+  // Exact integer quotient and remainder, generated with Python divmod.
+  expectedQ.Init('ffffffffffffffffffffffffffffffff' +
+    '7fffffffffffffffffffffffffffffffbfffffffffffffff', 16);
+  expectedR.Init('ffffffffffffffffdfffffffffffffff' +
+    '80000000000000000000000000000000', 16);
+
+  TInteger.DivMod(a, b, q, r);
+
+  CheckTrue(q = expectedQ);
+  CheckTrue(r = expectedR);
 end;
 
 procedure TBigIntegerTests.TestLongDiv2;
@@ -930,6 +964,39 @@ begin
   CheckEquals('-300000000000', a.ToDecimalString);
 end;
 
+procedure TBigIntegerTests.TryAsNativeInt;
+var a: TInteger;
+    d: NativeInt;
+begin
+  a := Low(NativeInt);
+
+  CheckTrue(a.TryAsNativeInt(d));
+  CheckEquals(Low(NativeInt), d);
+
+  a := a - 1;
+
+  CheckFalse(a.TryAsNativeInt(d));
+
+  a := High(NativeInt);
+
+  CheckTrue(a.TryAsNativeInt(d));
+  CheckEquals(High(NativeInt), d);
+
+  a := a + 1;
+
+  CheckFalse(a.TryAsNativeInt(d));
+
+  a := 1;
+
+  CheckTrue(a.TryAsNativeInt(d));
+  CheckEquals(1, d);
+
+  a := -1;
+
+  CheckTrue(a.TryAsNativeInt(d));
+  CheckEquals(-1, d);
+end;
+
 {$endregion}
 
 {$region 'TBigRationalTests'}
@@ -949,8 +1016,8 @@ end;
 procedure TBigRationalTests.TestAdd;
 var a, b, res: TRational;
 begin
-  a.Create(70, 128);
-  b.Create(32, 10);
+  a.Init(70, 128);
+  b.Init(32, 10);
   res := a + b;
   CheckTrue(res.Signum > 0);
   CheckEquals(1199, UInt64(res.Numerator));
@@ -977,8 +1044,8 @@ end;
 procedure TBigRationalTests.TestDivide;
 var a, b, res: TRational;
 begin
-  a.Create(70, 128);
-  b.Create(32, 10);
+  a.Init(70, 128);
+  b.Init(32, 10);
   res := a / b;
   CheckTrue(res.Signum > 0);
   CheckEquals(175, UInt64(res.Numerator));
@@ -988,8 +1055,8 @@ end;
 procedure TBigRationalTests.TestLessThan;
 var a, b: TRational;
 begin
-  a.Create(1, 2);
-  b.Create(2, 3);
+  a.Init(1, 2);
+  b.Init(2, 3);
   CheckEquals(True, a < b, '1/2 < 2/3');
 end;
 
@@ -997,22 +1064,22 @@ procedure TBigRationalTests.TestToDoubleCvtWith64BitNumbers;
 var a: TRational;
     e, d: Double;
 begin
-  a.Create(1, 3);
+  a.Init(1, 3);
   d := Double(a);
   e := 1/3;
   CheckEquals(e, d, Double.Epsilon);
 
-  a.Create(1, 3, -1);
+  a.Init(1, 3, -1);
   d := Double(a);
   e := -1/3;
   CheckEquals(e, d, Double.Epsilon);
 
-  a.Create(2, 10);
+  a.Init(2, 10);
   d := Double(a);
   e := 2/10;
   CheckEquals(e, d, Double.Epsilon);
 
-  a.Create(10, 2);
+  a.Init(10, 2);
   d := Double(a);
   e := 10/2;
   CheckEquals(e, d, Double.Epsilon);
@@ -1025,7 +1092,7 @@ var a: TRational;
 begin
   TInteger.DecimalParse('79228162551157825753847955460', num);  // B^3 + 2 B^2 + 3 B + 4
   TInteger.DecimalParse('79228162532711081671548469248', den);  // B^3 + B^2 + B
-  a.Create(num.GetData, den.GetData);
+  a.Init(num.GetData, den.GetData);
   d := Double(a);
   e := 4294967298/4294967297;
   CheckEquals(e, d, Double.Epsilon);
@@ -1033,7 +1100,7 @@ begin
   // random integers
   TInteger.DecimalParse('3480905512742563769689941670884043915921588', num);
   TInteger.DecimalParse('48676850271698023459800287006966749221176886', den);
-  a.Create(num.GetData, den.GetData);
+  a.Init(num.GetData, den.GetData);
   d := Double(a);
   e := 0.071510492016498693571367467127909;
   CheckEquals(e, d, 1e-15);
@@ -1041,12 +1108,12 @@ begin
   // random integers
   TInteger.DecimalParse('40652306459331425550734587780899415760404153538828713480905512742563769689941670884043915921588', num);
   TInteger.DecimalParse('48676850271698023459800287006966749221176886', den);
-  a.Create(num.GetData, den.GetData);
+  a.Init(num.GetData, den.GetData);
   d := Double(a);
   e := 8.351466093722938621773681692631742e50;
   CheckEquals(e, d, 1e-15);
 
-  a.Create(den.GetData, num.GetData);
+  a.Init(den.GetData, num.GetData);
   d := Double(a);
   e := 1.197394551780090335932444065748340e-51;
   CheckEquals(e, d, 1e-66);
@@ -1061,8 +1128,8 @@ end;
 procedure TBigRationalTests.TestMultiply;
 var a, b, res: TRational;
 begin
-  a.Create(70, 128);
-  b.Create(32, 10);
+  a.Init(70, 128);
+  b.Init(32, 10);
   res := a * b;
   CheckTrue(res.Signum > 0);
   CheckEquals(7, UInt64(res.Numerator));
@@ -1072,11 +1139,11 @@ end;
 procedure TBigRationalTests.TestRationalConstruction;
 var r: TRational;
 begin
-  r.Create(32, 128);
+  r.Init(32, 128);
   CheckEquals(1, UInt64(r.Numerator));
   CheckEquals(4, UInt64(r.Denominator));
 
-  r.Create($123456789, $123);
+  r.Init($123456789, $123);
   CheckEquals(1628906115, UInt64(r.Numerator));
   CheckEquals(97, UInt64(r.Denominator));
 end;
@@ -1091,7 +1158,7 @@ begin
   if not TInteger.DecimalParse('121645100408832000', denom) then
     Fail('Invalid denominator string.');
 
-  res.Create(num, denom);
+  res.Init(num, denom);
   s := res.ToString;
   CheckEquals('205891132094649/18540634112000', s);
 end;
@@ -1099,8 +1166,8 @@ end;
 procedure TBigRationalTests.TestSubtract;
 var a, b, res: TRational;
 begin
-  a.Create(70, 128);
-  b.Create(32, 10);
+  a.Init(70, 128);
+  b.Init(32, 10);
   res := a - b;
   CheckTrue(res.Signum < 0);
   CheckEquals(849, UInt64(res.Numerator));
@@ -1111,6 +1178,30 @@ procedure TBigRationalTests.TestRound;
 var a: TRational;
     res: TInteger;
 begin
+  a.Init(3, 2);
+  res := a.Round;
+  CheckTrue(res = 2);
+
+  a.Init(5, 2);
+  res := a.Round;
+  CheckTrue(res = 2);
+
+  a.Init(3, 2, -1);
+  res := a.Round;
+  CheckTrue(res = -2);
+
+  a.Init(5, 2, -1);
+  res := a.Round;
+  CheckTrue(res = -2);
+
+  a.Init(4, 3);
+  res := a.Round;
+  CheckTrue(res = 1);
+
+  a.Init(4, 3, -1);
+  res := a.Round;
+  CheckTrue(res = -1);
+
   // a = (3x2^100 + 1) / 2^100
   a.Parse('3802951800684688204490109616129/2535301200456458802993406410752');
   res := a.Round;
@@ -1162,6 +1253,57 @@ begin
   CheckEquals(0, a.Fraction[0]);
   CheckEquals($C0000000, a.Fraction[1]);
 {$endif}
+end;
+
+procedure TBigRealTests.TestInitFromDoubleSubnormal;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+    f: TArray<UInt64>;
+begin
+  i := $0008000000000000; // 2^-1023
+  r.Init(d);
+  f := GetFraction(r);
+  CheckEquals(1, r.Signum);
+  CheckEquals(-1023, r.Exponent);
+  CheckEquals(1, Length(f));
+  CheckEquals($8000000000000000, f[0]);
+
+  i := $0008000000000001; // 2^-1023 + 2^-1074
+  r.Init(d);
+  f := GetFraction(r);
+  CheckEquals(1, r.Signum);
+  CheckEquals(-1023, r.Exponent);
+  CheckEquals(1, Length(f));
+  CheckEquals($8000000000001000, f[0]);
+
+  // the smallest subnormal number
+  i := 1; // 2^-1074
+  r.Init(d);
+  f := GetFraction(r);
+  CheckEquals(1, r.Signum);
+  CheckEquals(-1074, r.Exponent);
+  CheckEquals(1, Length(f));
+  CheckEquals($8000000000000000, f[0]);
+end;
+
+procedure TBigRealTests.TestInitFromDoubleSubnormal128;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+    f: TArray<UInt64>;
+begin
+  i := $0008000000000001; // 2^-1023 + 2^-1074
+
+  r.Init(d, 128);
+
+  CheckFalse(r.IsZeroQ);
+  CheckEquals(1, r.Signum);
+  CheckEquals(-1023, r.Exponent);
+  f := GetFraction(r);
+  CheckEquals(2, Length(f));
+  CheckEquals(0, f[0]);
+  CheckEquals($8000000000001000, f[1]);
 end;
 
 procedure TBigRealTests.TestInitFromDigits;
@@ -1285,6 +1427,202 @@ begin
 {$endif}
   d := a.AsDouble;
   CheckEquals(2, d);
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormal;
+var r: TReal;
+    d, dres: Double;
+    i: UInt64 absolute d;
+    ires: UInt64 absolute dres;
+begin
+  i := $0008000000000000; // 2^-1023
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  i := $0008000000000001; // 2^-1023 + 2^-1074
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  // the smallest subnormal number
+  i := 1; // 2^-1074
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  i := 2; // 2^-1073
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  i := 3; // 3 * 2^-1074
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  i := $000FFFFFFFFFFFFE;
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+
+  i := $000FFFFFFFFFFFFF; // the largest subnormal number
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(i, ires);
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalNegative;
+var r: TReal;
+    d, dres: Double;
+    i: UInt64 absolute d;
+    ires: UInt64 absolute dres;
+begin
+  i := $8000000000000001; // -2^-1074
+  r.Init(d);
+
+  CheckTrue(r.TryAsDouble(dres));
+
+  CheckEquals(-1, r.Signum);
+  CheckEquals(i, ires);
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalRoundUp;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(3));
+  r.Exponent := -1074; // 3 * 2^-1075
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(2, i); // halfway rounds to the even multiple of 2^-1074
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalRoundDown;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(5));
+  r.Exponent := -1073; // 5 * 2^-1075
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(2, i); // halfway rounds to the even multiple of 2^-1074
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalUnderflowRoundUp;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(3));
+  r.Exponent := -1075; // 3 * 2^-1076
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(1, i); // rounds to the smallest subnormal number
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalUnderflowHalf;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(1));
+  r.Exponent := -1075; // half the smallest subnormal number
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(0, i); // halfway rounds to zero
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalUnderflowAboveHalf;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  // Just above half the smallest subnormal, with the extra bit in the low limb.
+  r.Init([1, W_HI_BIT], -1075);
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(1, i);
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalAboveEvenHalf;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  // Just above 2.5 times the smallest subnormal; the nearest multiple is 3.
+  r.Init([1, W_HI_BIT or (W_HI_BIT shr 2)], -1073);
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals(3, i);
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalNormalBoundary;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(UInt64($001FFFFFFFFFFFFF)));
+  r.Exponent := -1023; // 2^-1022 - 2^-1075
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals($0010000000000000, i); // rounds to the smallest normal number
+end;
+
+procedure TBigRealTests.TestTryAsDoubleSubnormalUnderflowNegative;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(-1));
+  r.Exponent := -1076;
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals($8000000000000000, i); // negative zero
+end;
+
+procedure TBigRealTests.TestTryAsDoubleNormal;
+var r: TReal;
+    d: Double;
+    i: UInt64 absolute d;
+begin
+  r.Init(TInteger(3));
+  r.Exponent := 0; // 3/2
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals($3FF8000000000000, i);
+
+  r.Init(TInteger(1));
+  r.Exponent := -1022;
+
+  CheckTrue(r.TryAsDouble(d));
+
+  CheckEquals($0010000000000000, i); // the smallest normal number
 end;
 
 procedure TBigRealTests.TestAddPosDbl;
@@ -2595,6 +2933,24 @@ begin
   b.Init('23453282930302928');
   c := NewtonIntDiv(a * b, b);
   CheckTrue(a = c);
+end;
+
+procedure TBigRealTests.TestMul2Exp;
+var a, b: TReal;
+begin
+  a.Init(8);
+
+  b := a.Mul2Exp(1);
+  CheckEquals(16, b.AsDouble);
+
+  b := a.Mul2Exp(2);
+  CheckEquals(32, b.AsDouble);
+
+  b := a.Mul2Exp(-1);
+  CheckEquals(4, b.AsDouble);
+
+  b := a.Mul2Exp(-2);
+  CheckEquals(2, b.AsDouble);
 end;
 
 {$endregion}

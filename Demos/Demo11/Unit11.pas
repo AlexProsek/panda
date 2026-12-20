@@ -34,7 +34,6 @@ type
   protected
     fNet: TNNetChain;
     fImg: IImage<TRGB24>;
-    function FlipH(aBmp: TBitmap): IImage<TRGB24>;
     procedure ImportImage(const aFileName: String; aSilent: Boolean = False);
   public
     { Public declarations }
@@ -46,17 +45,6 @@ var
 implementation
 
 {$R *.dfm}
-
-function TForm11.FlipH(aBmp: TBitmap): IImage<TRGB24>;
-var bmpImg: IImage<TRGB24>;
-    src, dst: INDArray<TRGB24>;
-begin
-  bmpImg := TBmpRGB24.Create(aBmp, False);
-  Result := TNDAImg<TRGB24>.Create(aBmp.Width, aBmp.Height);
-  src := TImgUt.AsArray<TRGB24>(bmpImg);
-  dst := TImgUt.AsArray<TRGB24>(Result);
-  dst[[NDIAll(-1)]] := src[[NDIAll]];
-end;
 
 procedure TForm11.btClassifyClick(Sender: TObject);
 var res: INetClassResult;
@@ -82,20 +70,16 @@ procedure TForm11.ImportImage(const aFileName: String; aSilent: Boolean);
 var bmp: TBitmap;
 begin
   bmp := TBitmap.Create;
-  try
-    if not LoadBitmapFromFile(aFileName, bmp) then begin
-      MessageDlg(Format('Import of file ''%s'' failed.', [aFileName]),
-        mtError, [mbOk], 0);
-      bmp.Free;
-      exit;
-    end;
-    bmp.PixelFormat := pf24bit;
-    Image1.SetBounds(0, 0, bmp.Width, bmp.Height);
-    Image1.Picture.Assign(bmp);
-    fImg := FlipH(bmp);
-  finally
+  if not LoadBitmapFromFile(aFileName, bmp) then begin
+    MessageDlg(Format('Import of file ''%s'' failed.', [aFileName]),
+      mtError, [mbOk], 0);
     bmp.Free;
+    exit;
   end;
+  bmp.PixelFormat := pf24bit;
+  Image1.SetBounds(0, 0, bmp.Width, bmp.Height);
+  Image1.Picture.Assign(bmp);
+  fImg := TBmpRGB24.Create(bmp);
 end;
 
 procedure TForm11.btLoadImgClick(Sender: TObject);

@@ -88,11 +88,19 @@ const
   cZeroC64:  TCmplx64  = (Re: 0; Im: 0);
   cZeroC128: TCmplx128 = (Re: 0; Im: 0);
 
-  function Cmplx64(aRe, aIm: Single): TCmplx64; inline;
-  function Cmplx(const aRe, aIm: Double): TCmplx128; inline;
+function Cmplx64(aRe, aIm: Single): TCmplx64; inline;
+function Cmplx(const aRe, aIm: Double): TCmplx128; inline;
 
 const
   Cmplx128: function (const aRe, aIm: Double): TCmplx128 = Cmplx;
+
+const
+  cExpMaskF32 = $7F800000;
+  cExpMaskF64 = $7FF0000000000000;
+
+function IsFinite(const aValue: Single): Boolean; inline; overload;
+function IsFinite(const aValue: Double): Boolean; inline; overload;
+function IsFinite(const aValue: TCmplx128): Boolean; inline; overload;
 
 implementation
 
@@ -108,6 +116,27 @@ function Cmplx(const aRe, aIm: Double): TCmplx128;
 begin
   Result.Re := aRe;
   Result.Im := aIm;
+end;
+
+function IsFinite(const aValue: Single): Boolean;
+var bits: UInt32 absolute aValue;
+begin
+//  Result := not (IsNan(aValue) or IsInfinite(aValue));
+  Result := ((bits and cExpMaskF32) <> cExpMaskF32);
+end;
+
+function IsFinite(const aValue: Double): Boolean;
+var bits: UInt64 absolute aValue;
+begin
+//  Result := not (IsNan(aValue) or IsInfinite(aValue));
+  Result := ((bits and cExpMaskF64) <> cExpMaskF64);
+end;
+
+function IsFinite(const aValue: TCmplx128): Boolean;
+var bits: array [0..1] of UInt64 absolute aValue;
+begin
+  Result := ((bits[0] and cExpMaskF64) <> cExpMaskF64) and
+            ((bits[1] and cExpMaskF64) <> cExpMaskF64);
 end;
 
 {$region 'TCmplx64'}

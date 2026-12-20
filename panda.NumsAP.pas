@@ -161,9 +161,9 @@ type
     function GetNumerator: TInteger; inline;
     function GetDenominator: TInteger; inline;
   public
-    procedure Create(const aNum, aDenom: TLimbArray; aSgn: Integer = 1); overload;
-    procedure Create(const aNum, aDenom: UInt64; aSgn: Integer = 1); overload;
-    procedure Create(const aNum, aDenom: TInteger); overload;
+    procedure Init(const aNum, aDenom: TLimbArray; aSgn: Integer = 1); overload;
+    procedure Init(const aNum, aDenom: UInt64; aSgn: Integer = 1); overload;
+    procedure Init(const aNum, aDenom: TInteger); overload;
     class function Fraction(const aNum, aDenom: TInteger): TRational; inline; static;
     class operator Add(const A, B: TRational): TRational; overload;
     class operator Subtract(const A, B: TRational): TRational;
@@ -186,6 +186,7 @@ type
     function IsOne: Boolean; inline;
     function IsMinusOne: Boolean; inline;
     function IsInteger: Boolean; inline;
+    function IsHalf: Boolean; inline;
     function ToString: String;
     procedure Parse(const aValue: String);
     function Round: TInteger;
@@ -255,10 +256,10 @@ type
     class operator Multiply(A: Integer; const B: TReal): TReal; overload;
     class operator Divide(const A: TReal; B: Integer): TReal; overload;
   {$endif}
-    class operator Implicit(const A: Double): TReal; overload;
-    class operator Explicit(const A: NativeInt): TReal; overload;
-    class operator Explicit(const A: TInteger): TReal; overload;
-    class operator Explicit(const A: TReal): Double; overload;
+    class operator Implicit(const A: Double): TReal; overload; inline;
+    class operator Explicit(const A: NativeInt): TReal; overload; inline;
+    class operator Explicit(const A: TInteger): TReal; overload; inline;
+    class operator Explicit(const A: TReal): Double; overload; inline;
     class function Compare(const A, B: TReal): Integer; overload; static;
     class function Compare(const A: TInteger; const B: TReal; aExactly: Boolean = False): Integer; overload; static;
     class function Compare(const A: TReal; const B: TInteger; aExactly: Boolean = False): Integer; overload; static;
@@ -283,6 +284,7 @@ type
     function Reciprocal: TReal; inline;
     function IntPower(aExponent: Integer): TReal; overload;
     function IntPower(aExponent: TInteger): TReal; overload;
+    function Mul2Exp(aExponentDelta: Integer): TReal; overload; inline;
     function IntDivide(const B: TInteger): TReal;
     class function SchoolDiv(const A, B: TReal): TReal; static;
     class function NewtonDiv(const A, B: TReal): TReal; static;
@@ -326,6 +328,7 @@ type
     function Conjugate: TCmplx; inline;
     function Reciprocal: TCmplx; inline;
     function Abs: TReal;
+    class function Zero: TCmplx; inline; static;
   end;
 
 function RealFloor(const aA: TReal): TReal;
@@ -582,6 +585,13 @@ begin
     );
 end;
 
+{$ifdef OVERFLOWON}
+   {$Q-}
+{$endif}
+{$ifdef RANGEON}
+   {$R-}
+{$endif}
+
 procedure TInteger.Init(aValue: Integer);
 begin
   SetLength(fData, 1);
@@ -596,6 +606,44 @@ begin
   fLimbCount := 1;
 {$endif}
 end;
+
+function TInteger.TryAsNativeInt(out aValue: NativeInt): Boolean;
+const niSz = SizeOf(NativeInt);
+var sz: Integer;
+begin
+  sz := Count * cLimbSize;
+  if sz > niSz then exit(False);
+
+{$if SizeOf(TLimb) = SizeOf(NativeInt)}
+  TLimb(aValue) := fData[0];
+{$else}
+  aValue := 0;
+  Move(fData[0], aValue, sz);
+{$endif}
+  if fSgn < 0 then begin
+    aValue := -aValue;
+    Result := (aValue <= 0);
+  end else
+    Result := (aValue >= 0);
+end;
+
+class operator TInteger.Explicit(const A: TInteger): Int64;
+begin
+  case A.Count of
+    0: Result := 0;
+    1: Result := A.fData[0];
+  else
+    Move(A.fdata[0], Result, SizeOf(Int64));
+  end;
+  if A.fSgn < 0 then Result := -Result;
+end;
+
+{$ifdef OVERFLOWON}
+   {$Q+}
+{$endif}
+{$ifdef RANGEON}
+   {$R+}
+{$endif}
 
 class operator TInteger.IntDivide(const A, B: TInteger): TInteger;
 var q, r: TInteger;
@@ -725,25 +773,6 @@ end;
 
 {$endif}
 
-function TInteger.TryAsNativeInt(out aValue: NativeInt): Boolean;
-const niSz = SizeOf(NativeInt);
-var sz: Integer;
-begin
-  sz := Count * cLimbSize;
-  if sz <= niSz then begin
-    if (Hi and W_SIGN_BIT) <> 0 then exit(False);
-{$ifdef Limb64}
-    Int64(aValue) := fData[0]; // Limb64 is allowed only under x64 platform
-{$else}
-    FillChar(aValue, niSz, 0);
-    Move(fData[0], aValue, sz);
-{$endif}
-    if fSgn < 0 then aValue := -aValue;
-    Result := True;
-  end else
-    Result := False;
-end;
-
 function TInteger.TryAsUInt64(out aValue: UInt64): Boolean;
 var buff: array [0..1] of Cardinal absolute aValue;
 begin
@@ -760,17 +789,6 @@ begin
     exit(False);
   end;
   Result := True;
-end;
-
-class operator TInteger.Explicit(const A: TInteger): Int64;
-begin
-  case A.Count of
-    0: Result := 0;
-    1: Result := A.fData[0];
-  else
-    Move(A.fdata[0], Result, SizeOf(Int64));
-  end;
-  if A.fSgn < 0 then Result := -Result;
 end;
 
 function TInteger.GetCount: Integer;
@@ -910,13 +928,19 @@ end;
 var negA: Int64;
 begin
   if A < 0 then begin //negative number
-    negA := -A;
-    if hiMask and negA <> 0 then begin
+    if A = Low(Int64) then begin
       SetLength(Result.fData, 2);
-      Move(negA, Result.fData[0], SizeOf(Int64));
+      Result.fData[0] := 0;
+      Result.fData[1] := W_HI_BIT;
     end else begin
-      SetLength(Result.fData, 1);
-      Move(negA, Result.fData[0], SizeOf(Integer));
+      negA := -A;
+      if hiMask and negA <> 0 then begin
+        SetLength(Result.fData, 2);
+        Move(negA, Result.fData[0], SizeOf(Int64));
+      end else begin
+        SetLength(Result.fData, 1);
+        Move(negA, Result.fData[0], SizeOf(Integer));
+      end;
     end;
     Result.fSgn := -1;
   end else begin  //positive number
@@ -1048,12 +1072,12 @@ begin
     exit;
   end;
 
+  Result.fData := nil;
   nB := nA + (B shr W_LOG2_BITS);
   bOffset := B mod W_BIT_COUNT;
   if bOffset = 0 then begin // simple case which can be solved by Move function
     SetLength(Result.fData, nB);
     bOffset := B shr W_LOG2_BITS; // B div BitCoutn(TLimb)
-    FillChar(Result.fData[0], bOffset * cLimbSize, 0);
     Move(A.fData[0], Result.fData[bOffset], nA * cLimbSize);
     Result.fSgn := A.Signum;
     exit;
@@ -1237,7 +1261,8 @@ end;
 class operator TInteger.Negative(const A: TInteger): TInteger;
 begin
   Result := A;
-  Result.fSgn := -Result.fSgn;
+  if not Result.IsZero then
+    Result.fSgn := -Result.fSgn;
 end;
 
 class operator TInteger.Subtract(const A, B: TInteger): TInteger;
@@ -1769,7 +1794,7 @@ end;
 
 procedure TInteger.SetSignum(aValue: Int8);
 begin
-  if aValue >= 0 then
+  if (aValue >= 0) or IsZero then
     fSgn := 1
   else
     fSgn := -1;
@@ -1992,7 +2017,7 @@ end;
 
 {$region 'TRational'}
 
-procedure TRational.Create(const aNum, aDenom: TLimbArray; aSgn: Integer);
+procedure TRational.Init(const aNum, aDenom: TLimbArray; aSgn: Integer);
 var a, b, c: TInteger;
 begin
   a := aNum;
@@ -2005,7 +2030,7 @@ begin
   fSgn := aSgn;
 end;
 
-procedure TRational.Create(const aNum, aDenom: UInt64; aSgn: Integer);
+procedure TRational.Init(const aNum, aDenom: UInt64; aSgn: Integer);
 const hiMask = $ffffffff00000000;
 
   function GetArray(const aValue: UInt64): TLimbArray;
@@ -2033,7 +2058,7 @@ begin
   fSgn := aSgn;
 end;
 
-procedure TRational.Create(const aNum, aDenom: TInteger);
+procedure TRational.Init(const aNum, aDenom: TInteger);
 var gcd: TInteger;
 begin
   gcd := TInteger.GCD(aNum, aDenom);
@@ -2049,7 +2074,7 @@ end;
 
 class function TRational.Fraction(const aNum, aDenom: TInteger): TRational;
 begin
-  Result.Create(aNum, aDenom);
+  Result.Init(aNum, aDenom);
 end;
 
 class operator TRational.Divide(const A, B: TRational): TRational;
@@ -2069,7 +2094,8 @@ end;
 class operator TRational.Negative(const A: TRational): TRational;
 begin
   Result := A;
-  Result.fSgn := -A.fSgn;
+  if not Result.IsZero then
+    Result.fSgn := -A.fSgn;
 end;
 
 function TRational.GetDenominator: TInteger;
@@ -2167,12 +2193,13 @@ begin
 end;
 
 function TRational.Round: TInteger;
-var num, denom, r: TInteger;
+var num, denom, r, d2: TInteger;
 begin
   num := Numerator.Abs;
   denom := Denominator.Abs;
   TInteger.DivMod(num, denom, Result, r);
-  if (r > (denom shr 1)) then
+  d2 := denom shr 1;
+  if (r > d2) or (denom.IsEven and Result.IsOdd and (r = d2)) then
     Inc(Result);
   if Signum < 0 then
     Result := -Result;
@@ -2191,7 +2218,7 @@ end;
 
 function TRational.Abs: TRational;
 begin
-  Result.Create(fNum, fDenom);
+  Result.Init(fNum, fDenom);
 end;
 
 function TRational.IsOne: Boolean;
@@ -2212,6 +2239,12 @@ end;
 function TRational.IsInteger: Boolean;
 begin
   Result := (Length(fDenom) = 1) and (fDenom[0] = 1);
+end;
+
+function TRational.IsHalf: Boolean;
+begin
+  Result := (fSgn > 0) and (Length(fNum) = 1) and (fNum[0] = 1) and
+    (Length(fDenom) = 1) and (fDenom[0] = 2);
 end;
 
 class operator TRational.Multiply(const A, B: TRational): TRational;
@@ -2342,7 +2375,9 @@ end;
 procedure TReal.Init(const aValue: Double; aDigits: Integer);
 var iVal: UInt64 absolute aValue;
     frac: TLimbArray;
-    i, fracLen: Integer;
+    fracLen: Integer;
+    pFrac: PUInt64;
+    e: Int64;
 begin
   if aDigits > 0 then
     fracLen := Max(cMinLimbCount, (aDigits + W_BIT_COUNT - 1) shr W_LOG2_BITS)
@@ -2350,8 +2385,8 @@ begin
     fracLen := cMinLimbCount;
   SetLength(frac, fracLen);
 
-  i := (iVal shr 52) and $7FF;
-  if i > 0 then begin
+  e := (iVal shr 52) and $7FF;
+  if e <> 0 then begin
     //normalized numbers
   {$ifdef Limb64}
     frac[fracLen - 1] := W_HI_BIT or (iVal shl 11);
@@ -2359,21 +2394,25 @@ begin
     frac[fracLen - 2] := Cardinal(iVal shl 11);
     frac[fracLen - 1] := I32_HI_BIT or Cardinal(iVal shr 21);
   {$endif}
-    fExponent := (i - 1023);
+    fExponent := (e - $3FF);
   end else begin
     //subnormal numbers
-    if IsZero(aValue) then
+    if (iVal and (not I64_HI_BIT)) = 0 then // zero
       fExponent := 0
     else begin
-      raise ENotImplemented.Create('TReal.Init with subnormal numbers is not implemented yet.');
+      pFrac := PUInt64(@frac[fracLen - cMinLimbCount]);
+      pFrac^ := (iVal and F64_FRAC_MASK);
+      e := _CountLeadingZeros(PLimb(pFrac), cMinLimbCount);
+      _ipLongShift(PLimb(pFrac), cMinLimbCount, e);
+      fExponent := F64_FRAC_OFFSET - F64_EXP_BIAS - e;
     end;
   end;
 
   fFraction := frac;
-  if (iVal and I64_HI_BIT) <> 0 then
-    fSgn := -1
+  if ((iVal and I64_HI_BIT) = 0) or ((iVal and not I64_HI_BIT) = 0) then
+    fSgn := 1
   else
-    fSgn := 1;
+    fSgn := -1;
 end;
 
 procedure TReal.Init(const aFraction: TLimbArray; aExponent: Integer; aSgn: Integer);
@@ -2441,13 +2480,13 @@ var n, d: TReal;
 begin
   n.Init(aValue.Numerator, aDigits);
   d.Init(aValue.Denominator, aDigits);
-  Self := n * d.Reciprocal;
+  Self := n / d;
 end;
 
 procedure TReal.InitRational(const aNumerator, aDenominator: TInteger; aDigits: Integer);
 var f: TRational;
 begin
-  f.Create(aNumerator, aDenominator);
+  f.Init(aNumerator, aDenominator);
   Init(f, aDigits);
 end;
 
@@ -2459,21 +2498,42 @@ end;
 
 function TReal.TryAsDouble(out aValue: Double): Boolean;
 var iVal: UInt64 absolute aValue;
-    e, carry: Integer;
+    buff: array [0..1] of Cardinal absolute aValue;
+    e, carry, de: Integer;
     hi, lo: UInt64;
-    buff: array [0..1] of Cardinal;
-const
-   cBuffLen = {$ifdef Limb64}1{$else}2{$endif};
 begin
-  e := Exponent;
-  if e = Integer.MinValue then begin
+  if IsZeroQ then begin
     aValue := 0;
+    if fSgn < 0 then iVal := iVal or I64_HI_BIT;
     exit(True);
   end;
 
-  carry := BinRoundTo(@fFraction[0], Length(fFraction), @buff, cBuffLen, 53);
+  e := Exponent;
+  if e < -1022 then begin
+    de := 1075 + e;
+    if de < 0 then begin
+      aValue := 0;
+      if fSgn < 0 then iVal := iVal or I64_HI_BIT;
+      exit(True);
+    end;
+    carry := BinRoundTo(@fFraction[0], Length(fFraction), @buff, cMinLimbCount, de)
+  end else
+    carry := BinRoundTo(@fFraction[0], Length(fFraction), @buff, cMinLimbCount, 53);
   Inc(e, carry);
-  if not InRange(e, -1022, 1023) then exit(False);
+  if e > 1023 then exit(False);
+
+  if e < -1074 then begin
+    aValue := 0;
+    if fSgn < 0 then iVal := iVal or I64_HI_BIT;
+    exit(True);
+  end;
+
+  if e < -1022 then begin // subnormal numbers
+    Inc(e, 1023);
+    _ipLongShift(@buff, cMinLimbCount, e - F64_FRAC_OFFSET);
+    if fSgn < 0 then iVal := iVal or I64_HI_BIT;
+    exit(True);
+  end;
 
   if (buff[1] and I32_HI_BIT) <> 0 then begin
     hi := buff[1] and $7FFFFFFF;
@@ -2484,9 +2544,7 @@ begin
     iVal := 0;
 
   iVal := iVal or (UInt64(e) shl 52);
-  if fSgn < 0 then
-    iVal := iVal or I64_HI_BIT;
-
+  if fSgn < 0 then iVal := iVal or I64_HI_BIT;
   Result := True;
 end;
 
@@ -2674,8 +2732,11 @@ begin
   end;
 
   if lastDigPos < 0 then begin
-    lastDigPos := cTopBitIdx;
-    Dec(offset);
+    if offset > 0 then begin
+      lastDigPos := cTopBitIdx;
+      Dec(offset);
+    end else
+      lastDigPos := 0;
   end;
 
   pSrc := aSrc + (aSrcLen - 1) * wSz;
@@ -2713,8 +2774,11 @@ begin
   end;
 
   if lastDigPos < 0 then begin
-    lastDigPos := cTopBitIdx;
-    Dec(offset);
+    if offset > 0 then begin
+      lastDigPos := cTopBitIdx;
+      Dec(offset);
+    end else
+      lastDigPos := 0;
   end;
 
   pSrc := aSrc + (aSrcLen - 1) * wSz;
@@ -2767,7 +2831,7 @@ begin
   end;
 
   mask := W_MASK shr (digPos + 1);
-  if ((v and mask) <> 0) or (not _IsZero(PLimb(aSrc), offset - 1)) then begin
+  if ((v and mask) <> 0) or (not _IsZero(PLimb(aSrc), offset)) then begin
     // 2^(aDigits - 1) * rest > 1/2 -> CeilTo(aSrc, aDigits)
     Result := BinCeilTo(aSrc, aSrcLen, aDst, aDstLen, aDigits);
     exit;
@@ -2775,7 +2839,7 @@ begin
 
   // 2^(aDigits - 1) * rest = 1/2
   mask := W_HI_BIT shr (digPos - 1);
-  if digPos = 0 then
+  if (digPos = 0) and (offset + 1 < aSrcLen) then
     v := PLimb(aSrc + (offset + 1) * wSz)^;
 
   if (v and mask) = 0 then begin
@@ -2977,7 +3041,8 @@ end;
 class operator TReal.Negative(const A: TReal): TReal;
 begin
   with Result do begin
-    fSgn := -A.fSgn;
+    if not A.IsZeroQ then
+      fSgn := -A.fSgn;
     fFraction := A.Fraction;
     fExponent := A.fExponent;
   end;
@@ -3305,6 +3370,11 @@ begin
     if aExponent = 0 then break;
     q := q * q;
   end;
+end;
+
+function TReal.Mul2Exp(aExponentDelta: Integer): TReal;
+begin
+  Result.Init(fFraction, fExponent + aExponentDelta, fSgn);
 end;
 
 function TReal.IntDivide(const B: TInteger): TReal;
@@ -3751,10 +3821,10 @@ end;
 
 procedure TReal.SetSignum(aValue: Integer);
 begin
-  if aValue < 0 then
-    fSgn := -1
+  if (aValue >= 0) or IsZeroQ then
+    fSgn := 1
   else
-    fSgn := 1;
+    fSgn := -1;
 end;
 
 {$endregion}
@@ -3844,6 +3914,11 @@ end;
 function TCmplx.Abs: TReal;
 begin
   Result := RealSqrt(Re * Re + Im * Im);
+end;
+
+class function TCmplx.Zero: TCmplx;
+begin
+  Result.Init(0, 0);
 end;
 
 {$endregion}

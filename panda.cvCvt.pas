@@ -10,8 +10,19 @@ procedure cvt(pSrc: PInteger; pDst: PSingle; aCount: NativeInt); overload;
 procedure cvt(pSrc: PInteger; pDst: PDouble; aCount: NativeInt); overload;
 procedure cvt(pSrc: PInteger; pDst: PInt64; aCount: NativeInt); overload;
 procedure cvt(pSrc: PInt64; pDst: PDouble; aCount: NativeInt); overload;
+procedure cvt(pSrc: PInt64; pDst: PSingle; aCount: NativeInt); overload;
 procedure cvt(pSrc: PSingle; pDst: PDouble; aCount: NativeInt); overload;
 procedure cvt(pSrc: PDouble; pDst: PSingle; aCount: NativeInt); overload;
+
+// Converts aCount contiguous elements, clipping values to the destination type's range.
+// Floating-point inputs must be finite and are clipped before rounding in the active rounding mode.
+// aCount must be nonnegative; source and destination buffers must not overlap.
+procedure clip(pSrc: PInteger; pDst: PByte; aCount: NativeInt); overload;
+procedure clip(pSrc: PInteger; pDst: PWord; aCount: NativeInt); overload;
+procedure clip(pSrc: PInt64; pDst: PByte; aCount: NativeInt); overload;
+procedure clip(pSrc: PInt64; pDst: PWord; aCount: NativeInt); overload;
+procedure clip(pSrc: PDouble; pDst: PByte; aCount: NativeInt); overload;
+procedure clip(pSrc: PDouble; pDst: PWord; aCount: NativeInt); overload;
 
 procedure NormalizeZero(pSrc, pDst: PSingle; aCount: NativeInt); overload;
 procedure NormalizeZero(pSrc, pDst: PDouble; aCount: NativeInt); overload;
@@ -373,11 +384,34 @@ end;
 {$endif}
 
 procedure cvt(pSrc: PInteger; pDst: PDouble; aCount: NativeInt);
-{$if defined(zzASMx64)}
+{$if defined(ASMx64)}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
-  mov r9, r8
-  shr r8, 1
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  cvtdq2pd xmm0, [rcx]
+  movupd [rdx], xmm0
+  add rcx, 8
+  add rdx, 16
+  cvtdq2pd xmm0, [rcx]
+  movupd [rdx], xmm0
+  add rcx, 8
+  add rdx, 16
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+@Lrest:
+  cvtsi2sd xmm0, dword ptr [rcx]
+  movsd [rdx], xmm0
+  add rcx, 4
+  add rdx, 8
+  dec r8
+  jnz @Lrest
+@end:
 end;
 {$else}
 var pEnd: PByte;
@@ -548,6 +582,19 @@ begin
 end;
 {$endif}
 
+procedure cvt(pSrc: PInt64; pDst: PSingle; aCount: NativeInt);
+var pEnd: PByte;
+    v: Double;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Int64);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    pDst^ := v;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+
 procedure cvt(pSrc: PSingle; pDst: PDouble; aCount: NativeInt);
 {$if defined(ASMx64)}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
@@ -627,6 +674,391 @@ begin
   pEnd := PByte(pSrc) + aCount * cF64Sz;
   while PByte(pSrc) < pEnd do begin
     pDst^ := pSrc^;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PInteger; pDst: PByte; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  pxor xmm0, xmm0
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movdqu xmm1, [rcx]
+  packssdw xmm1, xmm0 // dwords -> signed words
+  packuswb xmm1, xmm0 // words -> bytes
+  movd [rdx], xmm1
+  add rcx, 16
+  add rdx, 4
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+  xor r9d, r9d
+  mov r10d, 255
+@Lrest:
+  mov eax, [rcx]
+  cmp eax, r9d
+  cmovl eax, r9d
+  cmp eax, r10d
+  cmovg eax, r10d
+  mov [rdx], al
+  add rcx, 4
+  add rdx, 1
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Integer;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Integer);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 255 then
+      pDst^ := 255
+    else
+      pDst^ := v;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PInteger; pDst: PWord; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+asm
+  pxor xmm0, xmm0
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movdqu xmm1, [rcx]
+  packusdw xmm1, xmm0 // dwords -> unsigned words
+  movq [rdx], xmm1
+  add rcx, 16
+  add rdx, 8
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+  xor r9d, r9d
+  mov r10d, 65535
+@Lrest:
+  mov eax, [rcx]
+  cmp eax, r9d
+  cmovl eax, r9d
+  cmp eax, r10d
+  cmovg eax, r10d
+  mov [rdx], ax
+  add rcx, 4
+  add rdx, 2
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Integer;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Integer);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 65535 then
+      pDst^ := 65535
+    else
+      pDst^ := v;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PInt64; pDst: PByte; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+const cMax: Int64 = 255;
+asm
+  pxor xmm0, xmm0
+  movddup xmm1, cMax // xmm1 <- 2 x 255
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movdqu xmm2, [rcx]
+  movdqa xmm3, xmm2
+  pcmpgtq xmm3, xmm0
+  pand xmm2, xmm3 // clamp negative qwords to zero
+  movdqa xmm3, xmm2
+  pcmpgtq xmm3, xmm1
+  movdqa xmm5, xmm3
+  pand xmm3, xmm1
+  pandn xmm5, xmm2
+  por xmm3, xmm5 // clamp positive qwords to cMax
+  pshufd xmm2, xmm3, $08 // gather low dwords
+
+  movdqu xmm3, [rcx + 16]
+  movdqa xmm4, xmm3
+  pcmpgtq xmm4, xmm0
+  pand xmm3, xmm4
+  movdqa xmm4, xmm3
+  pcmpgtq xmm4, xmm1
+  movdqa xmm5, xmm4
+  pand xmm4, xmm1
+  pandn xmm5, xmm3
+  por xmm4, xmm5
+  pshufd xmm3, xmm4, $08
+  punpcklqdq xmm2, xmm3 // xmm2 <- 4 x clamped dword
+  packssdw xmm2, xmm0 // dwords -> signed words
+  packuswb xmm2, xmm0 // words -> bytes
+  movd [rdx], xmm2
+  add rcx, 32
+  add rdx, 4
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+  xor r9d, r9d
+  mov r10d, 255
+@Lrest:
+  mov rax, [rcx]
+  cmp rax, r9
+  cmovl rax, r9
+  cmp rax, r10
+  cmovg rax, r10
+  mov [rdx], al
+  add rcx, 8
+  add rdx, 1
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Int64;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Int64);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 255 then
+      pDst^ := 255
+    else
+      pDst^ := v;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PInt64; pDst: PWord; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+const cMax: Int64 = 65535;
+asm
+  pxor xmm0, xmm0
+  movddup xmm1, cMax // xmm1 <- 2 x 65535
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movdqu xmm2, [rcx]
+  movdqa xmm3, xmm2
+  pcmpgtq xmm3, xmm0
+  pand xmm2, xmm3 // clamp negative qwords to zero
+  movdqa xmm3, xmm2
+  pcmpgtq xmm3, xmm1
+  movdqa xmm5, xmm3
+  pand xmm3, xmm1
+  pandn xmm5, xmm2
+  por xmm3, xmm5 // clamp positive qwords to cMax
+  pshufd xmm2, xmm3, $08 // gather low dwords
+
+  movdqu xmm3, [rcx + 16]
+  movdqa xmm4, xmm3
+  pcmpgtq xmm4, xmm0
+  pand xmm3, xmm4
+  movdqa xmm4, xmm3
+  pcmpgtq xmm4, xmm1
+  movdqa xmm5, xmm4
+  pand xmm4, xmm1
+  pandn xmm5, xmm3
+  por xmm4, xmm5
+  pshufd xmm3, xmm4, $08
+  punpcklqdq xmm2, xmm3 // xmm2 <- 4 x clamped dword
+  packusdw xmm2, xmm0 // dwords -> unsigned words
+  movq [rdx], xmm2
+  add rcx, 32
+  add rdx, 8
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+  xor r9d, r9d
+  mov r10d, 65535
+@Lrest:
+  mov rax, [rcx]
+  cmp rax, r9
+  cmovl rax, r9
+  cmp rax, r10
+  cmovg rax, r10
+  mov [rdx], ax
+  add rcx, 8
+  add rdx, 2
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Int64;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Int64);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 65535 then
+      pDst^ := 65535
+    else
+      pDst^ := v;
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PDouble; pDst: PByte; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+const cMax: Double = 255;
+asm
+  xorpd xmm0, xmm0
+  movddup xmm1, cMax // xmm1 <- 2 x 255
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movupd xmm2, [rcx]
+  movupd xmm3, [rcx + 16]
+  maxpd xmm2, xmm0
+  minpd xmm2, xmm1
+  maxpd xmm3, xmm0
+  minpd xmm3, xmm1
+  cvtpd2dq xmm2, xmm2
+  cvtpd2dq xmm3, xmm3
+  punpcklqdq xmm2, xmm3
+  packssdw xmm2, xmm0 // dwords -> signed words
+  packuswb xmm2, xmm0 // words -> bytes
+  movd [rdx], xmm2
+  add rcx, 32
+  add rdx, 4
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+@Lrest:
+  movsd xmm2, [rcx]
+  maxsd xmm2, xmm0
+  minsd xmm2, xmm1
+  cvtsd2si eax, xmm2
+  mov [rdx], al
+  add rcx, 8
+  add rdx, 1
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Double;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Double);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 255 then
+      pDst^ := 255
+    else
+      pDst^ := Round(v);
+    Inc(pSrc);
+    Inc(pDst);
+  end;
+end;
+{$endif}
+
+procedure clip(pSrc: PDouble; pDst: PWord; aCount: NativeInt);
+{$if defined(ASMx64)}
+// RCX <- pSrc, RDX <- pDst, R8 <- aCount
+const cMax: Double = 65535;
+asm
+  xorpd xmm0, xmm0
+  movddup xmm1, cMax // xmm1 <- 2 x 65535
+  mov rax, r8
+  shr rax, 2
+  jz @rest
+@L:
+  movupd xmm2, [rcx]
+  movupd xmm3, [rcx + 16]
+  maxpd xmm2, xmm0
+  minpd xmm2, xmm1
+  maxpd xmm3, xmm0
+  minpd xmm3, xmm1
+  cvtpd2dq xmm2, xmm2
+  cvtpd2dq xmm3, xmm3
+  punpcklqdq xmm2, xmm3
+  packusdw xmm2, xmm0 // dwords -> unsigned words
+  movq [rdx], xmm2
+  add rcx, 32
+  add rdx, 8
+  dec rax
+  jnz @L
+@rest:
+  and r8, 3
+  jz @end
+@Lrest:
+  movsd xmm2, [rcx]
+  maxsd xmm2, xmm0
+  minsd xmm2, xmm1
+  cvtsd2si eax, xmm2
+  mov [rdx], ax
+  add rcx, 8
+  add rdx, 2
+  dec r8
+  jnz @Lrest
+@end:
+end;
+{$else}
+var pEnd: PByte;
+    v: Double;
+begin
+  pEnd := PByte(pSrc) + aCount * SizeOf(Double);
+  while PByte(pSrc) <> pEnd do begin
+    v := pSrc^;
+    if v < 0 then
+      pDst^ := 0
+    else if v > 65535 then
+      pDst^ := 65535
+    else
+      pDst^ := Round(v);
     Inc(pSrc);
     Inc(pDst);
   end;

@@ -158,6 +158,8 @@
         <DCCReference Include="..\..\ImgProc\panda.ImgProc.RLE.pas"/>
         <DCCReference Include="..\panda.Filters.BoxFilter.pas"/>
         <DCCReference Include="..\panda.Filters.GuidedFilter.pas"/>
+        <DCCReference Include="panda.Filters.Tests.FilterKernels.pas"/>
+        <DCCReference Include="..\panda.Filters.Kernels.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

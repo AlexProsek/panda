@@ -10,6 +10,7 @@ uses
   , panda.Arithmetic
   , panda.Tests.NDATestCase
   , System.SysUtils
+  , System.Math
   ;
 
 type
@@ -43,6 +44,14 @@ type
   published
     procedure Masking1D_I32;
     procedure Masking2D_I32;
+  end;
+
+  TRangeTests = class(TNDATestCase)
+  published
+    procedure InclusiveBounds;
+    procedure NonfiniteValues;
+    procedure ScalarAndEmpty;
+    procedure ReversedMatrix;
   end;
 
   TIsFiniteTests = class(TNDATestCase)
@@ -235,6 +244,49 @@ end;
 
 {$endregion}
 
+{$region 'TRangeTests'}
+
+procedure TRangeTests.InclusiveBounds;
+var A: INDArray<Double>;
+begin
+  A := TNDAUt.AsArray<Double>([-2, 0, 2]);
+
+  CheckTrue(ndaAllInRange(A, -2, 2));
+  CheckFalse(ndaAllInRange(A, -1, 2));
+  CheckFalse(ndaAllInRange(A, -2, 1));
+end;
+
+procedure TRangeTests.NonfiniteValues;
+begin
+  CheckFalse(ndaAllInRange(TNDAUt.AsArray<Double>([NaN]), -1, 1));
+
+  CheckFalse(ndaAllInRange(TNDAUt.AsArray<Double>([Infinity]), -1, 1));
+
+  CheckFalse(ndaAllInRange(TNDAUt.AsArray<Double>([NegInfinity]), -1, 1));
+
+  CheckTrue(ndaAllInRange(TNDAUt.AsArray<Double>([NegInfinity, Infinity]), NegInfinity, Infinity));
+end;
+
+procedure TRangeTests.ScalarAndEmpty;
+begin
+  CheckTrue(ndaAllInRange(TNDAUt.Scalar<Double>(2), 2, 2));
+
+  CheckFalse(ndaAllInRange(TNDAUt.Scalar<Double>(3), 2, 2));
+end;
+
+procedure TRangeTests.ReversedMatrix;
+var A, view: INDArray<Double>;
+begin
+  A := TNDAUt.AsArray<Double>([[1, 2, 3], [4, 5, 6]]);
+  view := A[[NDISpan(1, 0, -1), NDISpan(2, 0, -1)]];
+
+  CheckTrue(ndaAllInRange(view, 1, 6));
+  CheckFalse(ndaAllInRange(view, 1, 5));
+  CheckFalse(ndaAllInRange(view, 2, 6));
+end;
+
+{$endregion}
+
 {$region 'TIsFiniteTests'}
 
 procedure TIsFiniteTests.IsFinite_F64_S;
@@ -363,5 +415,6 @@ initialization
   RegisterTest(TTensorCmpTests.Suite);
   RegisterTest(TTensorMaskingTests.Suite);
   RegisterTest(TIsFiniteTests.Suite);
+  RegisterTest(TRangeTests.Suite);
 
 end.

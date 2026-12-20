@@ -17,6 +17,8 @@ type
 
     procedure AddCmplx128;
     procedure DivCmplx128;
+
+    procedure IsFiniteF32;
   end;
 
 implementation
@@ -99,6 +101,21 @@ begin
   while N > 0 do begin
    c := a / b;
    Dec(N);
+  end;
+  SWStop;
+end;
+
+procedure TNumTests.IsFiniteF32;
+var a: Single;
+    N: Integer;
+begin
+  a := 0;
+  N := 1000000;
+
+  SWStart;
+  while N > 0 do begin
+    IsFinite(a);
+    Dec(N);
   end;
   SWStop;
 end;
