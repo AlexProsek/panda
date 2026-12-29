@@ -6,7 +6,7 @@ uses
     panda.Intfs
   , panda.Arrays
   , panda.ImgProc.Types
-  , System.TypInfo
+  , TypInfo
   ;
 
 type

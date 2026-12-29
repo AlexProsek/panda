@@ -11,7 +11,7 @@ uses
   , panda.ImgProc.Images
   , panda.ImgProc.CSCvt
   , panda.ImgProc.ImgResize
-  , System.SysUtils
+  , SysUtils
   ;
 
 type

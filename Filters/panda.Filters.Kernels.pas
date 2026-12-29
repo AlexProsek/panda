@@ -23,7 +23,7 @@ implementation
 {$POINTERMATH ON}
 
 uses
-    System.Math
+    Math
   , panda.Arrays
   , panda.SpecialFunctions
   ;
@@ -52,7 +52,8 @@ begin
   // At this scale all supported offsets have equal weights to Double precision.
   // This also avoids squaring an enormous, otherwise valid finite sigma.
   if aSigma > Max(1, aRadius) * 1E8 then begin
-    v := 1 / (2 * Double(aRadius) + 1);
+    v := aRadius;
+    v := 1 / (2 * v + 1);
     j := 0;
     while j <= 2 * aRadius do begin
       p[j] := v;

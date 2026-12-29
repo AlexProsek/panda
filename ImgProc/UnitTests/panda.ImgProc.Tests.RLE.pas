@@ -3,8 +3,7 @@ unit panda.ImgProc.Tests.RLE;
 interface
 
 uses
-    TestFramework
-  , System.SysUtils
+    System.SysUtils
   , panda.ImgProc.RLE
   , panda.Tests.NDATestCase
   ;

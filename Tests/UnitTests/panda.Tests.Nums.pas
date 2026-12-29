@@ -3,9 +3,8 @@ unit panda.Tests.Nums;
 interface
 
 uses
-    TestFramework
-  , System.SysUtils
-  , System.Math
+    SysUtils
+  , Math
   , panda.Tests.NDATestCase
   , panda.Nums
   ;
@@ -15,6 +14,8 @@ type
   const
     cTol = 1e-8;
   published
+    procedure InitAliasedCmplx64;
+    procedure InitAliasedCmplx128;
     procedure AddCmplx64;
     procedure NegCmplx64;
     procedure MulCmplx64;
@@ -33,6 +34,28 @@ type
 implementation
 
 {$region 'TCmplxTests'}
+
+procedure TCmplxTests.InitAliasedCmplx64;
+var a: TCmplx64;
+begin
+  a.Init(2, 3);
+
+  a.Init(-a.Im, a.Re);
+
+  CheckEquals(-3, a.Re, 0);
+  CheckEquals(2, a.Im, 0);
+end;
+
+procedure TCmplxTests.InitAliasedCmplx128;
+var a: TCmplx128;
+begin
+  a.Init(2, 3);
+
+  a.Init(-a.Im, a.Re);
+
+  CheckEquals(-3, a.Re, 0);
+  CheckEquals(2, a.Im, 0);
+end;
 
 procedure TCmplxTests.AddCmplx64;
 var a, b, c: TCmplx64;

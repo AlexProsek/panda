@@ -34,7 +34,7 @@ procedure bswap64(pSrc, pDst: PByte; aCount: NativeInt);
 implementation
 
 uses
-    System.SysUtils
+    SysUtils
   , panda.Nums
   ;
 
@@ -95,8 +95,8 @@ asm
   xchg ah, al
   mov [rdi], ax
 @end:
-  pop rsi
   pop rdi
+  pop rsi
 end;
 {$else}
 var i: Integer;
@@ -105,7 +105,7 @@ begin
   pEnd := pSrc + (aCount and (not NativeInt(1)));
   while pSrc < pEnd do begin
     i := PWord(pSrc)^;
-    i := swap(i);
+    i := swap(Word(i));
     PWord(pDst)^ := i;
     Inc(pSrc, 2);
     Inc(pDst, 2);
@@ -153,8 +153,8 @@ asm
   dec rcx
   jnz @L
 @end:
-  pop rsi
   pop rdi
+  pop rsi
 end;
 {$else}
 type PLongRec = ^LongRec;
@@ -164,7 +164,7 @@ begin
   pEnd := pSrc + (aCount and (not NativeInt(3)));
   while pSrc < pEnd do begin
     i := PCardinal(pSrc)^;
-    PCardinal(pDst)^ := (swap(i) shl 16) or (swap(i shr 16));
+    PCardinal(pDst)^ := (Cardinal(swap(Word(i))) shl 16) or swap(Word(i shr 16));
     Inc(pSrc, 4);
     Inc(pDst, 4);
   end;
@@ -217,8 +217,8 @@ asm
   dec rcx
   jnz @L
 @end:
-  pop rsi
   pop rdi
+  pop rsi
 end;
 {$else}
 type PInt64Rec = ^Int64Rec;
@@ -231,9 +231,9 @@ begin
     Inc(pSrc, 4);
     i2 := PCardinal(pSrc)^;
     Inc(pSrc, 4);
-    PCardinal(pDst)^ := (swap(i2) shl 16) or (swap(i2 shr 16));
+    PCardinal(pDst)^ := (Cardinal(swap(Word(i2))) shl 16) or swap(Word(i2 shr 16));
     Inc(pDst, 4);
-    PCardinal(pDst)^ := (swap(i1) shl 16) or (swap(i1 shr 16));
+    PCardinal(pDst)^ := (Cardinal(swap(Word(i1))) shl 16) or swap(Word(i1 shr 16));
     Inc(pDst, 4);
   end;
 end;
@@ -291,7 +291,7 @@ procedure cvt(pSrc: PSingle; pDst: PByte; aCount: NativeInt);
 const cMax: Single = 255;
 asm
   xorps xmm0, xmm0
-  movss xmm1, cMax
+  movss xmm1, [rip + cMax]
   shufps xmm1, xmm1, 0   // xmm1 <- (255, 255, 255, 255)
   mov rax, r8
   shr rax, 2
@@ -490,17 +490,17 @@ asm
   shr r8, 2
   jz @rest
 {$ifdef AVXCVT_I64F64}
-  vmovd xmm8, cSgnBit32Mask
+  vmovd xmm8, [rip + cSgnBit32Mask]
   vpshufd ymm8, ymm8, 0
-  vmovddup xmm7, cTwo32
+  vmovddup xmm7, [rip + cTwo32]
   vinsertf128 ymm7, ymm7, xmm7, 1
-  vmovddup xmm6, cTwo31
+  vmovddup xmm6, [rip + cTwo31]
   vinsertf128 ymm6, ymm6, xmm6, 1
 {$else}
-  movd xmm8, cSgnBit32Mask
+  movd xmm8, [rip + cSgnBit32Mask]
   pshufd xmm8, xmm8, 0
-  movddup xmm7, cTwo32
-  movddup xmm6, cTwo31
+  movddup xmm7, [rip + cTwo32]
+  movddup xmm6, [rip + cTwo31]
 {$endif}
 @L:
 {$ifdef AVXCVT_I64F64}
@@ -793,7 +793,7 @@ procedure clip(pSrc: PInt64; pDst: PByte; aCount: NativeInt);
 const cMax: Int64 = 255;
 asm
   pxor xmm0, xmm0
-  movddup xmm1, cMax // xmm1 <- 2 x 255
+  movddup xmm1, [rip + cMax] // xmm1 <- 2 x 255
   mov rax, r8
   shr rax, 2
   jz @rest
@@ -872,7 +872,7 @@ procedure clip(pSrc: PInt64; pDst: PWord; aCount: NativeInt);
 const cMax: Int64 = 65535;
 asm
   pxor xmm0, xmm0
-  movddup xmm1, cMax // xmm1 <- 2 x 65535
+  movddup xmm1, [rip + cMax] // xmm1 <- 2 x 65535
   mov rax, r8
   shr rax, 2
   jz @rest
@@ -950,7 +950,7 @@ procedure clip(pSrc: PDouble; pDst: PByte; aCount: NativeInt);
 const cMax: Double = 255;
 asm
   xorpd xmm0, xmm0
-  movddup xmm1, cMax // xmm1 <- 2 x 255
+  movddup xmm1, [rip + cMax] // xmm1 <- 2 x 255
   mov rax, r8
   shr rax, 2
   jz @rest
@@ -1011,7 +1011,7 @@ procedure clip(pSrc: PDouble; pDst: PWord; aCount: NativeInt);
 const cMax: Double = 65535;
 asm
   xorpd xmm0, xmm0
-  movddup xmm1, cMax // xmm1 <- 2 x 65535
+  movddup xmm1, [rip + cMax] // xmm1 <- 2 x 65535
   mov rax, r8
   shr rax, 2
   jz @rest
@@ -1070,7 +1070,7 @@ procedure NormalizeZero(pSrc, pDst: PSingle; aCount: NativeInt);
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 const cMask: UInt32 = $7FFFFFFF;
 asm
-  movd xmm0, cMask
+  movd xmm0, [rip + cMask]
   xorps xmm1, xmm1
   mov r9, r8
   shr r8, 2
@@ -1123,7 +1123,7 @@ procedure NormalizeZero(pSrc, pDst: PDouble; aCount: NativeInt);
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 const cMask: UInt64 = $7FFFFFFFFFFFFFFF;
 asm
-  movddup xmm0, cMask
+  movddup xmm0, [rip + cMask]
   xorps xmm1, xmm1
   mov r9, r8
   shr r8, 1

@@ -3,8 +3,7 @@ unit panda.Tests.fft;
 interface
 
 uses
-    TestFramework
-  , Math
+    Math
   , panda.Intfs
   , panda.Arrays
   , panda.Arithmetic

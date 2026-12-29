@@ -3,8 +3,7 @@ unit panda.Filters.Tests.TVFilter;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.ArrManip
   , panda.Arithmetic
@@ -25,7 +24,7 @@ type
   public
     procedure AfterConstruction; override;
     procedure BeforeDestruction; override;
-    procedure Notify(const aValue: Double);
+    function Notify(const aValue: Double): Boolean;
     function ObjectiveValues: TArray<Double>;
   end;
 
@@ -81,9 +80,10 @@ begin
   inherited;
 end;
 
-procedure TStepMonitor.Notify(const aValue: Double);
+function TStepMonitor.Notify(const aValue: Double): Boolean;
 begin
   fValues.Add(aValue);
+  Result := True;
 end;
 
 function TStepMonitor.ObjectiveValues: TArray<Double>;
@@ -247,21 +247,26 @@ begin
 end;
 
 procedure TTVFilter2DF32Tests.NoisyLenaObjFunc;
-//var src, dst: IImage;
-//    sm: TStepMonitor;
+var i: IImage;
+    arrui8: INDArray<Byte>;
+    src, dst: INDArray<Single>;
+    sm: TStepMonitor;
 begin
-//  src := GetTestImage('noisyLena.png', CS_Float);
-//  dst := TImg.Create(src.Width, src.Height, CS_Float);
-//
-//  sm := TStepMonitor.Create;
-//  try
-//    fFilter.StepMonitor := sm.Notify;
-//    fFilter.Init(src.Width, src.Height);
-//    CheckTrue(fFilter.Execute(src, dst));
-//
-//  finally
-//    sm.Free;
-//  end;
+  i := ImportImage(GetTestDataPath('noisyLena.png'));
+  CheckTrue(TImgUt.TryAsArray<Byte>(i, arrui8));
+  src := TNDAUt.AsType<Single>(arrui8);
+  TTensorF32(src).DivideBy(255);
+  dst := TNDAUt.Empty<Single>(src.Shape);
+
+  sm := TStepMonitor.Create;
+  try
+    fFilter.StepMonitor := sm.Notify;
+    fFilter.Init(i.Width, i.Height);
+    CheckTrue(fFilter.Execute(src, dst));
+    CheckEquals(100, sm.fValues.Count);
+  finally
+    sm.Free;
+  end;
 end;
 
 procedure TTVFilter2DF32Tests.NoisyLena_OctaveCmp;

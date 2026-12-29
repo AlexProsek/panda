@@ -48,8 +48,8 @@ implementation
 
 uses
     panda.Nums
-  , System.Math
-  , System.SysUtils
+  , Math
+  , SysUtils
   ;
 
 {$POINTERMATH ON}

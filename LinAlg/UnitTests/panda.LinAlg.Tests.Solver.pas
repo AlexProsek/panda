@@ -3,8 +3,7 @@ unit panda.LinAlg.Tests.Solver;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.LinAlg.Base
   , panda.LinAlg.RefineF64
   , panda.Tests.NDATestCase

@@ -4,7 +4,7 @@ interface
 
 uses
     panda.Intfs
-  , System.TypInfo
+  , TypInfo
   ;
 
 type

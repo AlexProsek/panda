@@ -93,8 +93,6 @@ type
     property ToleranceFactor: Double read fTolFactor write fTolFactor;
   end;
 
-function IsFinite(const aValue: Double): Boolean; inline;
-
 implementation
 
 uses
@@ -102,15 +100,10 @@ uses
   , panda.Arrays
   , panda.cvArithmetic
   , panda.cvMath
-  , System.Math
+  , Math
   ;
 
 {$POINTERMATH ON}
-
-function IsFinite(const aValue: Double): Boolean;
-begin
-  Result := not (IsNan(aValue) or IsInfinite(aValue));
-end;
 
 {$region 'TLinAlgNumericF64'}
 

@@ -12,9 +12,12 @@ uses
   , TypInfo
   , Generics.Defaults
   , Generics.Collections
-{$ifndef fPC}
+{$ifndef FPC}
   , System.RTTI
-  , System.Classes
+  , Classes
+{$else}
+  , Rtti
+  , panda.Utils.fpc.IOUtils
 {$endif}
   , panda.Consts
   ;
@@ -145,6 +148,29 @@ type
     function Execute(const aValue: T): T; override;
 	end;
 
+{$ifdef FPC}
+  TSortIndexComparer<T> = class(TComparer<NativeInt>)
+  private
+    fData: TArray<T>;
+    fComparer: IComparer<T>;
+  public
+    constructor Create(const aData: TArray<T>; const aComparer: IComparer<T>);
+    function Compare(constref Left, Right: NativeInt): Integer; override;
+  end;
+{$endif}
+
+  TMatrixShape<T> = record
+    class function MatrixQ(const A: TArray<TArray<T>>): Boolean; static;
+  end;
+
+  /// <summary>Shared formatting implementation used by the rank-specific generic entry points.</summary>
+  TMListFormatter<T> = record
+    /// <summary>Formats A as a brace-delimited list, using Fmt for real values. Empty A returns '{}'.</summary>
+    class function Format1D(const A: TArray<T>; const Fmt: TFormatSettings): String; static;
+    /// <summary>Formats all rows of A, including empty/ragged rows, using Fmt for real values.</summary>
+    class function Format2D(const A: TArray<TArray<T>>; const Fmt: TFormatSettings): String; static;
+  end;
+
   TDynAUt = record
   private
     class function IsManaged<T>: Boolean; static;
@@ -152,14 +178,13 @@ type
       SourceIndex, SourceLength, DestIndex, DestLength, Count: NativeInt); static;
   public
     class function Concat<T>(const A, B: TArray<T>): TArray<T>; overload; static;
-  {$ifndef FPC}
-    class function Concat<T>(const aArrays: array of TArray<T>): TArray<T>; overload; static;
-  {$endif}
+    /// <summary>Copies the arrays in input order into a new flat array using typed element assignment.</summary>
+    class function {$ifdef FPC}ConcatMany{$else}Concat{$endif}<T>(const aArrays: {$ifdef FPC}TArray<TArray<T>>{$else}array of TArray<T>{$endif}): TArray<T>; overload; static;
     class function Clone<T>(const A: TArray<T>): TArray<T>; overload; static; inline;
-  {$ifndef FPC}
-    class function Clone<T>(const A: TArray<TArray<T>>): TArray<TArray<T>>; overload; static;
-    class function Clone<T>(const A: TArray<TArray<TArray<T>>>): TArray<TArray<TArray<T>>>; overload; static;
-  {$endif}
+    /// <summary>Copies the outer array and each row; managed elements retain their normal assignment semantics.</summary>
+    class function {$ifdef FPC}Clone2D{$else}Clone{$endif}<T>(const A: TArray<TArray<T>>): TArray<TArray<T>>; overload; static;
+    /// <summary>Copies all three array levels independently.</summary>
+    class function {$ifdef FPC}Clone3D{$else}Clone{$endif}<T>(const A: TArray<TArray<TArray<T>>>): TArray<TArray<TArray<T>>>; overload; static;
     /// <remarks>replaces the faulty function <c>TArray.Copy</c></remarks>
     class procedure Copy<T>(const Source, Destination: array of T; SourceIndex, DestIndex, Count: NativeInt); static;
     /// <summary>
@@ -226,7 +251,8 @@ type
         const IndexFrom1, IndexFrom2, Length1, Length2: NativeInt): TArray<TArray<T>>; overload; static;
     class function SubArray<T>(const aData: TArray<T>; aFrom, aTo: NativeInt): TArray<T>; overload; static;
     class function Permute<T>(const aData: TArray<T>; const aIndices: array of NativeInt): TArray<T>; overload; static;
-    class function Permute<T>(const aData: TArray<TArray<T>>; const aIndices: array of NativeInt): TArray<TArray<T>>; overload; static;
+    /// <summary>Reorders rows by index. The result shares each selected row with the input.</summary>
+    class function {$ifdef FPC}Permute2D{$else}Permute{$endif}<T>(const aData: TArray<TArray<T>>; const aIndices: array of NativeInt): TArray<TArray<T>>; overload; static;
     class function InversePermutation(const aPerm: array of NativeInt): TArray<NativeInt>; static;
     /// <summary>
     ///  Cycles the elements in array to the right.
@@ -315,17 +341,15 @@ type
     /// </remarks>
     class function HeapRemove<T>(aData: TArray<T>; const aValue: T; aComparer: IComparer<T> = nil;
       aCount: NativeInt = -1; aAscendingOrder: Boolean = True): Boolean; static;
-  {$ifndef FPC}
     /// <summary>
     ///   Creates string representation of the <c>arr</c> as Mathematica list
     /// </summary>
     class function ToMListString<T>(const arr: TArray<T>): String; overload; static;
     class function ToMListString<T>(const arr: TArray<T>; const aFmt: TFormatSettings): String; overload; static;
-    class function ToMListString<T>(const arr: TArray<TArray<T>>): String; overload; static;
-    class function ToMListString<T>(const arr: TArray<TArray<T>>; const aFmt: TFormatSettings): String; overload; static;
+    class function {$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<T>(const arr: TArray<TArray<T>>): String; overload; static;
+    class function {$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<T>(const arr: TArray<TArray<T>>; const aFmt: TFormatSettings): String; overload; static;
     class procedure ExportMListString<T>(const aFileName: String; const aArr: TArray<T>); overload; static;
-    class procedure ExportMListString<T>(const aFileName: String; const aArr: TArray<TArray<T>>); overload; static;
-  {$endif}
+    class procedure {$ifdef FPC}ExportMListString2D{$else}ExportMListString{$endif}<T>(const aFileName: String; const aArr: TArray<TArray<T>>); overload; static;
     /// <summary>
     ///   <para><c>Take(array, indices: array of Integer)</c> takes items form <c>array</c> that are
     ///     contained in <c>indices</c>.</para>
@@ -437,11 +461,9 @@ type
     class function Range(const aLo, aHi: Double; const aStep: Double = 1): TArray<Double>; overload; static;
     class function Range_F32(const aLo, aHi: Single; const aStep: Single = 1): TArray<Single>; static;
 
-  {$ifndef FPC}
     // string array utils
     class function ToUpper(const aArray: array of String): TArray<String>; static;
     class function ToLower(const aArray: array of String): TArray<String>; static;
-  {$endif}
 
     // matrices utils
     class function MatrixQ<T>(const A: TArray<TArray<T>>): Boolean; overload; static;
@@ -454,17 +476,46 @@ type
     class function Augment<T>(const A, B: TArray<TArray<T>>): TArray<TArray<T>>; static;
   end;
 
-{$ifndef FPC}
-
 type
   TMStrGetter = function (const aValue: TValue; const aFmt: TFormatSettings): String;
 
 function Real2MStr(const aValue: TValue; const aFmt: TFormatSettings): String;
 function MStr(const aValue: TValue; const aFmt: TFormatSettings): String;
 
+implementation
+
+class function TMatrixShape<T>.MatrixQ(const A: TArray<TArray<T>>): Boolean;
+var I, width: NativeInt;
+begin
+  if (Length(A) = 0) or (Length(A[0]) = 0) then exit(False);
+  width := Length(A[0]);
+  I := 1;
+  while I < Length(A) do begin
+    if Length(A[I]) <> width then exit(False);
+    Inc(I);
+  end;
+  Result := True;
+end;
+
+
+{$ifdef FPC}
+constructor TSortIndexComparer<T>.Create(const aData: TArray<T>; const aComparer: IComparer<T>);
+begin
+  inherited Create;
+  fData := aData;
+  fComparer := aComparer;
+end;
+
+function TSortIndexComparer<T>.Compare(constref Left, Right: NativeInt): Integer;
+begin
+  Result := fComparer.Compare(fData[Left], fData[Right]);
+  if Result = 0 then begin
+    if Left < Right then Result := -1
+    else if Left > Right then Result := 1;
+  end;
+end;
 {$endif}
 
-implementation
 
 {$region 'TMergeSort<T>'}
 
@@ -798,6 +849,8 @@ end;
 
 {$endif}
 
+{$endif}
+
 function Real2MStr(const aValue: TValue; const aFmt: TFormatSettings): String;
 begin
   Result := FloatToStr(aValue.AsExtended, aFmt);
@@ -805,10 +858,8 @@ end;
 
 function MStr(const aValue: TValue; const aFmt: TFormatSettings): String;
 begin
-  TValue(aValue).ToString;
+  Result := aValue.ToString;
 end;
-
-{$endif}
 
 class function TDynAUt.IsManaged<T>: Boolean;
 begin
@@ -837,9 +888,7 @@ begin
   end;
 end;
 
-{$ifndef FPC}
-
-class function TDynAUt.Concat<T>(const aArrays: array of TArray<T>): TArray<T>;
+class function TDynAUt.{$ifdef FPC}ConcatMany{$else}Concat{$endif}<T>(const aArrays: {$ifdef FPC}TArray<TArray<T>>{$else}array of TArray<T>{$endif}): TArray<T>;
 var I, top, len: NativeInt;
 begin
   len := 0;
@@ -849,39 +898,41 @@ begin
   top := 0;
   for I := 0 to High(aArrays) do begin
     len := Length(aArrays[I]);
-    Copy<T>(aArrays[I], Result, 0, top, len);
+    TDynAUt.Copy<T>(aArrays[I], Result, 0, top, len);
     Inc(top, len);
   end;
 end;
 
-{$endif}
-
 class function TDynAUt.Clone<T>(const A: TArray<T>): TArray<T>;
 begin
-  Result := System.Copy(A);
+  Result := {$ifdef FPC}Copy{$else}System.Copy{$endif}(A);
 end;
 
-{$ifndef FPC}
-
-class function TDynAUt.Clone<T>(const A: TArray<TArray<T>>): TArray<TArray<T>>;
+class function TDynAUt.{$ifdef FPC}Clone2D{$else}Clone{$endif}<T>(const A: TArray<TArray<T>>): TArray<TArray<T>>;
 var I, len: NativeInt;
 begin
   len := Length(A);
   SetLength(Result, len);
   for I := 0 to len - 1 do
-    Result[I] := System.Copy(A[I]);
+    Result[I] := {$ifdef FPC}Copy{$else}System.Copy{$endif}(A[I]);
 end;
 
-class function TDynAUt.Clone<T>(const A: TArray<TArray<TArray<T>>>): TArray<TArray<TArray<T>>>;
-var I, len: NativeInt;
+class function TDynAUt.{$ifdef FPC}Clone3D{$else}Clone{$endif}<T>(const A: TArray<TArray<TArray<T>>>): TArray<TArray<TArray<T>>>;
+var I, J, len: NativeInt;
 begin
   len := Length(A);
   SetLength(Result, len);
-  for I := 0 to len - 1 do
-    Result[I] := Clone<T>(A[I]);
+  I := 0;
+  while I < len do begin
+    SetLength(Result[I], Length(A[I]));
+    J := 0;
+    while J < Length(A[I]) do begin
+      Result[I, J] := System.Copy(A[I, J]);
+      Inc(J);
+    end;
+    Inc(I);
+  end;
 end;
-
-{$endif}
 
 class procedure TDynAUt.CheckArrays(Source, Destination: Pointer;
   SourceIndex, SourceLength, DestIndex, DestLength, Count: NativeInt);
@@ -894,15 +945,32 @@ begin
 end;
 
 class procedure TDynAUt.Copy<T>(const Source, Destination: array of T; SourceIndex, DestIndex, Count: NativeInt);
+{$ifdef FPC}
+type PT = ^T;
+var src, dst: PT;
+    I: NativeInt;
+{$endif}
 begin
   if Count <= 0 then exit;
 
   CheckArrays(Pointer(@Source[0]), Pointer(@Destination[0]), SourceIndex, Length(Source), DestIndex, Length(Destination), Count);
 
-  if IsManaged<T> then
-    System.CopyArray(Pointer(@Destination[DestIndex]), Pointer(@Source[SourceIndex]), TypeInfo(T), Count)
-  else
-    System.Move(Pointer(@Source[SourceIndex])^, Pointer(@Destination[DestIndex])^, Count * SizeOf(T));
+  if TDynAUt.IsManaged<T> then begin
+{$ifdef FPC}
+    src := @Source[SourceIndex];
+    dst := @Destination[DestIndex];
+    I := 0;
+    while I < Count do begin
+      dst^ := src^;
+      Inc(src);
+      Inc(dst);
+      Inc(I);
+    end;
+{$else}
+    System.CopyArray(Pointer(@Destination[DestIndex]), Pointer(@Source[SourceIndex]), TypeInfo(T), Count);
+{$endif}
+  end else
+    Move(Pointer(@Source[SourceIndex])^, Pointer(@Destination[DestIndex])^, Count * SizeOf(T));
 end;
 
 class function TDynAUt.SearchPos<T>(const data: array of T; const Value: T; out Pos: NativeInt;
@@ -1210,7 +1278,7 @@ begin
     Result[I] := aData[aIndices[I]];
 end;
 
-class function TDynAUt.Permute<T>(const aData: TArray<TArray<T>>; const aIndices: array of NativeInt): TArray<TArray<T>>;
+class function TDynAUt.{$ifdef FPC}Permute2D{$else}Permute{$endif}<T>(const aData: TArray<TArray<T>>; const aIndices: array of NativeInt): TArray<TArray<T>>;
 var I, count: NativeInt;
 begin
   count := Length(aData);
@@ -1637,9 +1705,9 @@ begin
   Result := nil;
   Assert(InRange(aIdx, 0, Length(aData)));
   SetLength(Result, Length(aData) + 1);
-  Copy<T>(aData, Result, 0, 0, aIdx);
+  TDynAUt.Copy<T>(aData, Result, 0, 0, aIdx);
   Result[aIdx] := aItem;
-  Copy<T>(aData, Result, aIdx, aIdx + 1, Length(aData) - aIdx);
+  TDynAUt.Copy<T>(aData, Result, aIdx, aIdx + 1, Length(aData) - aIdx);
 end;
 
 class function TDynAUt.InsertList<T>(const aData: TArray<T>; const aItems: array of T; const aIdxs: array of NativeInt): TArray<T>;
@@ -1672,14 +1740,14 @@ begin
   for I := 0 to count - 1 do
     with newItems[I] do begin
       seqCnt := Idx - lastIdx;
-      Copy<T>(aData, Result, srcIdx, dstIdx, seqCnt);
+      TDynAUt.Copy<T>(aData, Result, srcIdx, dstIdx, seqCnt);
       Inc(srcIdx, seqCnt);
       Inc(dstIdx, seqCnt);
       Result[dstIdx] := Value;
       lastIdx := Idx;
       Inc(dstIdx);
     end;
-  Copy<T>(aData, Result, srcIdx, dstIdx, Length(Result) - dstIdx);
+  TDynAUt.Copy<T>(aData, Result, srcIdx, dstIdx, Length(Result) - dstIdx);
 end;
 
 class function TDynAUt.Select<T>(const aData: TArray<T>; const aPredicate: TPredicateFunc<T>): TArray<T>;
@@ -1735,7 +1803,7 @@ begin
   for I := 0 to count - 1 do
     Result[I] := I;
 {$ifdef FPC}
-  // todo
+  TArrayHelper<NativeInt>.Sort(Result, TSortIndexComparer<T>.Create(aData, aComparer));
 {$else}
   TArray.Sort<NativeInt>(Result,
     TComparer<NativeInt>.Construct(
@@ -1772,35 +1840,43 @@ begin
 end;
 
 class procedure TDynAUt.SortIndexedValues<T>(var aValues: TArray<TIndexedValue<T>>; aComparer: IComparer<T>);
+{$ifdef FPC}
+type TValuesHelper = TArrayHelper<TIndexedValue<T>>;
+{$endif}
 var cmp: IComparer<TIndexedValue<T>>;
 begin
   if not Assigned(aComparer) then
     aComparer := TComparer<T>.Default;
 
-{$ifdef FPC}
-  // todo
-{$else}
   cmp := TIndexedValueComparer<T>.Create(aComparer);
+{$ifdef FPC}
+  TValuesHelper.Sort(aValues, cmp);
+{$else}
   TArray.Sort<TIndexedValue<T>>(aValues, cmp);
 {$endif}
 end;
 
 class procedure TDynAUt.SortIndexedValuesByIndex<T>(var aValues: TArray<TIndexedValue<T>>);
+{$ifdef FPC}
+type TValuesHelper = TArrayHelper<TIndexedValue<T>>;
+{$endif}
 var cmp: IComparer<TIndexedValue<T>>;
 begin
-{$ifdef FPC}
-  // todo
-{$else}
   cmp := TIndexedValueIndexComparer<T>.Create;
+{$ifdef FPC}
+  TValuesHelper.Sort(aValues, cmp);
+{$else}
   TArray.Sort<TIndexedValue<T>>(aValues, cmp);
 {$endif}
 end;
 
 class procedure TDynAUt.MergeSortIndexedValuesByIndex<T>(var aValues: TArray<TIndexedValue<T>>);
 var cmp: IComparer<TIndexedValue<T>>;
+    sorter: TMergeSort<TIndexedValue<T>>;
 begin
   cmp := TIndexedValueIndexComparer<T>.Create;
-  MergeSort<TIndexedValue<T>>(aValues, cmp);
+  sorter.Init(cmp);
+  aValues := sorter.Sort(aValues);
 end;
 
 class function TDynAUt.Map<TIn, TOut>(const aData: TArray<TIn>;
@@ -1874,7 +1950,7 @@ begin
   Result := nil;
   count := Length(aData);
   SetLength(Result, count + 1);
-  Copy<T>(aData, Result, 0, 0, count);
+  TDynAUt.Copy<T>(aData, Result, 0, 0, count);
   Result[count] := aValue;
 end;
 
@@ -1885,23 +1961,23 @@ begin
   count := Length(aData);
   SetLength(Result, count + 1);
   Result[0] := aValue;
-  Copy<T>(aData, Result, 0, 1, count);
+  TDynAUt.Copy<T>(aData, Result, 0, 1, count);
 end;
 
 class function TDynAUt.AppendList<T>(const aData: TArray<T>; const aValues: array of T): TArray<T>;
 begin
   Result := nil;
   SetLength(Result, Length(aData) + Length(aValues));
-  Copy<T>(aData, Result, 0, 0, Length(aData));
-  Copy<T>(aValues, Result, 0, Length(aData), Length(aValues));
+  TDynAUt.Copy<T>(aData, Result, 0, 0, Length(aData));
+  TDynAUt.Copy<T>(aValues, Result, 0, Length(aData), Length(aValues));
 end;
 
 class function TDynAUt.PrependList<T>(const aData: TArray<T>; const aValues: array of T): TArray<T>;
 begin
   Result := nil;
   SetLength(Result, Length(aData) + Length(aValues));
-  Copy<T>(aValues, Result, 0, 0, Length(aValues));
-  Copy<T>(aData, Result, 0, Length(aValues), Length(aData));
+  TDynAUt.Copy<T>(aValues, Result, 0, 0, Length(aValues));
+  TDynAUt.Copy<T>(aData, Result, 0, Length(aValues), Length(aData));
 end;
 
 class function TDynAUt.MemberQ<T>(const aData: TArray<T>; const aValue: T;
@@ -2046,7 +2122,7 @@ begin
 {$ifndef FPC}
   TArray.Sort<T>(tmp, aComparer);
 {$else}
-  TArrayHelper<T>.Sort(tmp);
+  TArrayHelper<T>.Sort(tmp, aComparer);
 {$endif}
   Result := tmp[len div 2];
 end;
@@ -2186,25 +2262,28 @@ begin
   end;
 end;
 
-{$ifndef FPC}
-
 class function TDynAUt.ToMListString<T>(const arr: TArray<T>): String;
 var fmt: TFormatSettings;
 begin
-  fmt := TFormatSettings.Create;
+  fmt := {$ifdef FPC}DefaultFormatSettings{$else}TFormatSettings.Create{$endif};
   fmt.DecimalSeparator := '.';
-  Result := ToMListString<T>(arr, fmt);
+  Result := TMListFormatter<T>.Format1D(arr, fmt);
 end;
 
 class function TDynAUt.ToMListString<T>(const arr: TArray<T>;
   const aFmt: TFormatSettings): String;
-var sb: TStringBuilder;
+begin
+  Result := TMListFormatter<T>.Format1D(arr, aFmt);
+end;
+
+class function TMListFormatter<T>.Format1D(const A: TArray<T>; const Fmt: TFormatSettings): String;
+var sb: {$ifdef FPC}TUnicodeStringBuilder{$else}TStringBuilder{$endif};
     strGetter: TMStrGetter;
     val: TValue;
     ti: PTypeInfo;
     I: Integer;
 begin
-  sb := TStringBuilder.Create;
+  sb := {$ifdef FPC}TUnicodeStringBuilder{$else}TStringBuilder{$endif}.Create;
   try
     ti := TypeInfo(T);
     case ti^.Kind of
@@ -2212,37 +2291,43 @@ begin
     else
       strGetter := MStr;
     end;
-    sb.Append('{');
-    for I := 0 to High(arr) - 1 do begin
-      TValue.Make(@arr[I], ti, val);
-      sb.Append(StrGetter(val, aFmt)).Append(', ');
+    sb.Append(String('{'));
+    I := 0;
+    while I < Length(A) do begin
+      if I <> 0 then sb.Append(String(', '));
+      TValue.Make(@A[I], ti, val);
+      sb.Append(StrGetter(val, Fmt));
+      Inc(I);
     end;
-    TValue.Make(@arr[High(arr)], ti, val);
-    sb.Append(StrGetter(val, aFmt));
-    sb.Append('}');
+    sb.Append(String('}'));
   finally
     Result := sb.ToString;
     sb.Free;
   end;
 end;
 
-class function TDynAUt.ToMListString<T>(const arr: TArray<TArray<T>>): String;
+class function TDynAUt.{$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<T>(const arr: TArray<TArray<T>>): String;
 var fmt: TFormatSettings;
 begin
-  fmt := TFormatSettings.Create;
+  fmt := {$ifdef FPC}DefaultFormatSettings{$else}TFormatSettings.Create{$endif};
   fmt.DecimalSeparator := '.';
-  Result := ToMListString<T>(arr, fmt);
+  Result := TMListFormatter<T>.Format2D(arr, fmt);
 end;
 
-class function TDynAUt.ToMListString<T>(const arr: TArray<TArray<T>>;
+class function TDynAUt.{$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<T>(const arr: TArray<TArray<T>>;
   const aFmt: TFormatSettings): String;
+begin
+  Result := TMListFormatter<T>.Format2D(arr, aFmt);
+end;
+
+class function TMListFormatter<T>.Format2D(const A: TArray<TArray<T>>; const Fmt: TFormatSettings): String;
 var I, J: Integer;
-    sb: TStringBuilder;
+    sb: {$ifdef FPC}TUnicodeStringBuilder{$else}TStringBuilder{$endif};
     strGetter: TMStrGetter;
     val: TValue;
     ti: PTypeInfo;
 begin
-  sb := TStringBuilder.Create;
+  sb := {$ifdef FPC}TUnicodeStringBuilder{$else}TStringBuilder{$endif}.Create;
   try
     ti := TypeInfo(T);
     case ti^.Kind of
@@ -2251,17 +2336,22 @@ begin
       strGetter := MStr;
     end;
 
-    sb.Append('{');
-    for I := 0 to High(arr) do begin
-      sb.Append('{');
-      for J := 0 to High(arr[I]) do begin
-        TValue.make(@arr[I, J], ti, val);
-        sb.Append(StrGetter(val, aFmt)).Append(',');
+    sb.Append(String('{'));
+    I := 0;
+    while I < Length(A) do begin
+      if I <> 0 then sb.Append(String(','));
+      sb.Append(String('{'));
+      J := 0;
+      while J < Length(A[I]) do begin
+        if J <> 0 then sb.Append(String(','));
+        TValue.Make(@A[I, J], ti, val);
+        sb.Append(StrGetter(val, Fmt));
+        Inc(J);
       end;
-      sb[sb.Length - 1] := '}';
-      sb.Append(',');
+      sb.Append(String('}'));
+      Inc(I);
     end;
-    sb[sb.Length - 1] := '}';
+    sb.Append(String('}'));
     Result := sb.ToString;
   finally
     sb.Free;
@@ -2270,27 +2360,31 @@ end;
 
 class procedure TDynAUt.ExportMListString<T>(const aFileName: String; const aArr: TArray<T>);
 var w: TStreamWriter;
+    fmt: TFormatSettings;
 begin
+  fmt := {$ifdef FPC}DefaultFormatSettings{$else}TFormatSettings.Create{$endif};
+  fmt.DecimalSeparator := '.';
   w := TStreamWriter.Create(aFileName);
   try
-    w.Write(ToMListString<T>(aArr));
+    w.Write(TMListFormatter<T>.Format1D(aArr, fmt));
   finally
     w.Free;
   end;
 end;
 
-class procedure TDynAUt.ExportMListString<T>(const aFileName: String; const aArr: TArray<TArray<T>>);
+class procedure TDynAUt.{$ifdef FPC}ExportMListString2D{$else}ExportMListString{$endif}<T>(const aFileName: String; const aArr: TArray<TArray<T>>);
 var w: TStreamWriter;
+    fmt: TFormatSettings;
 begin
+  fmt := {$ifdef FPC}DefaultFormatSettings{$else}TFormatSettings.Create{$endif};
+  fmt.DecimalSeparator := '.';
   w := TStreamWriter.Create(aFileName);
   try
-    w.Write(ToMListString<T>(aArr));
+    w.Write(TMListFormatter<T>.Format2D(aArr, fmt));
   finally
     w.Free;
   end;
 end;
-
-{$endif}
 
 class function TDynAUt.Riffle<T>(const A, B: TArray<T>): TArray<T>;
 var I, J, ca, cb: NativeInt;
@@ -2545,8 +2639,6 @@ begin
   end;
 end;
 
-{$ifndef FPC}
-
 {$region 'string array utils'}
 
 class function TDynAUt.ToUpper(const aArray: array of String): TArray<String>;
@@ -2554,7 +2646,7 @@ var I: Integer;
 begin
   SetLength(Result, Length(aArray));
   for I := 0 to High(aArray) do
-    Result[I] := aArray[I].ToUpper;
+    Result[I] := {$ifdef FPC}UnicodeUpperCase(aArray[I]){$else}aArray[I].ToUpper{$endif};
 end;
 
 class function TDynAUt.ToLower(const aArray: array of String): TArray<String>;
@@ -2562,7 +2654,7 @@ var I: Integer;
 begin
   SetLength(Result, Length(aArray));
   for I := 0 to High(aArray) do
-    Result[I] := aArray[I].ToLower;
+    Result[I] := {$ifdef FPC}UnicodeLowerCase(aArray[I]){$else}aArray[I].ToLower{$endif};
 end;
 
 {$endregion}
@@ -2581,7 +2673,9 @@ end;
 
 class function TDynAUt.SquareMatrixQ<T>(const A: TArray<TArray<T>>): Boolean;
 begin
-  Result := MatrixQ<T>(A) and (Length(A) = Length(A[0]));
+  Result := TMatrixShape<T>.MatrixQ(A);
+  if Result then
+    Result := Length(A) = Length(A[0]);
 end;
 
 class function TDynAUt.LowerTriangularize<T>(const A: TArray<TArray<T>>;
@@ -2589,7 +2683,7 @@ class function TDynAUt.LowerTriangularize<T>(const A: TArray<TArray<T>>;
 var I, J, rCnt, cCnt, hi: NativeInt;
     rA, rRes: TArray<T>;
 begin
-  Assert(MatrixQ<T>(A));
+  Assert(TMatrixShape<T>.MatrixQ(A));
   rCnt := Length(A);
   cCnt := Length(A[0]);
   Result := nil;
@@ -2608,7 +2702,7 @@ class function TDynAUt.UpperTriangularize<T>(const A: TArray<TArray<T>>;
 var I, J, rCnt, cCnt, lo: NativeInt;
     rA, rRes: TArray<T>;
 begin
-  Assert(MatrixQ<T>(A));
+  Assert(TMatrixShape<T>.MatrixQ(A));
   rCnt := Length(A);
   cCnt := Length(A[0]);
   Result := nil;
@@ -2625,7 +2719,7 @@ end;
 class procedure TDynAUt.SetDiagonal<T>(const A: TArray<TArray<T>>; const aValue: T);
 var I, count: NativeInt;
 begin
-  Assert(MatrixQ<T>(A));
+  Assert(TMatrixShape<T>.MatrixQ(A));
   count := Min(Length(A), Length(A[0]));
   for I := 0 to count - 1 do
     A[I, I] := aValue;
@@ -2634,7 +2728,7 @@ end;
 class procedure TDynAUt.SetDiagonal<T>(const A: TArray<TArray<T>>; const aValues: TArray<T>);
 var I, count: NativeInt;
 begin
-  Assert(MatrixQ<T>(A));
+  Assert(TMatrixShape<T>.MatrixQ(A));
   count := Min(Length(A), Length(A[0]));
   count := Min(count, Length(aValues));
   for I := 0 to count - 1 do
@@ -2644,7 +2738,7 @@ end;
 class function TDynAUt.Transpose<T>(const A: TArray<TArray<T>>): TArray<TArray<T>>;
 var I, J, rCnt, cCnt: NativeInt;
 begin
-  Assert(MatrixQ<T>(A));
+  Assert(TMatrixShape<T>.MatrixQ(A));
   rCnt := Length(A);
   cCnt := Length(A[0]);
   SetLength(Result, cCnt, rCnt);
@@ -2657,22 +2751,19 @@ end;
 class function TDynAUt.Augment<T>(const A, B: TArray<TArray<T>>): TArray<TArray<T>>;
 var I, rCnt, cCntA, cCntB: NativeInt;
 begin
-  Assert(MatrixQ<T>(A) and MatrixQ<T>(B));
+  Assert((TMatrixShape<T>.MatrixQ(A)) and (TMatrixShape<T>.MatrixQ(B)));
   rCnt := Length(A);
   Assert(rCnt = Length(B));
   cCntA := Length(A[0]);
   cCntB := Length(B[0]);
   SetLength(Result, rCnt, cCntA + cCntB);
   for I := 0 to rCnt - 1 do begin
-    Copy<T>(A[I], Result[I], 0, 0, cCntA);
-    Copy<T>(B[I], Result[I], 0, cCntA, cCntB);
+    TDynAUt.Copy<T>(A[I], Result[I], 0, 0, cCntA);
+    TDynAUt.Copy<T>(B[I], Result[I], 0, cCntA, cCntB);
   end;
 end;
 
 {$endregion}
-
-
-{$endif}
 
 {$endregion}
 

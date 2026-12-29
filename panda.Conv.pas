@@ -2,9 +2,13 @@ unit panda.Conv;
 
 interface
 
+{$ifdef FPC}
+  {$stackframes on}
+{$endif}
+
 uses
-    System.Math
-  , System.SysUtils
+    Math
+  , SysUtils
   , panda.Nums
   , panda.Intfs
   , panda.Arrays
@@ -238,9 +242,11 @@ end;
 procedure TCorr.InternalEvalND(const aInput: INDArray);
 var itArr, itAb: TNDAIt;
     Ar, Ab: INDArray;
+    block: TBlockView;
     elSz: Integer;
 begin
-  Ab := TBlockView.Create(aInput, fAbIdx);
+  block := TBlockView.Create(aInput, fAbIdx);
+  Ab := block;
   Ar := TBlockView.Create(aInput, fArIdx);
 
   itArr := TNDAIt.Create(Ar, 0, fNDim - 2);
@@ -249,7 +255,7 @@ begin
     elSz := fRes.ItemSize;
     fItRes.Reset;
     while fItRes.MoveNext and itArr.MoveNext do begin
-      TBlockView(Ab).SetOrigin(itArr.Current);
+      block.SetOrigin(itArr.Current);
       itAb.Reset;
       fItK.Reset;
       FillChar(fItRes.Current^, fRnSz * elSz, 0);
@@ -358,8 +364,13 @@ asm
   pshufd xmm1, xmm1, 0          // xmm1 <- 4x k2
   movd xmm2, [rcx + 2*rdx]
   pshufd xmm2, xmm2, 0          // xmm2 <- 4x k3
+{$ifdef FPC}
+  mov rcx, aOutSz               // RCX <- aOutSz
+  mov r10, pOut                 // R10 <- pOut
+{$else}
   mov rcx, [rbp + $38]          // RCX <- aOutSz
   mov r10, [rbp + $30]          // R10 <- pOut
+{$endif}
   shr rcx, 2
   jz @rest
 @L:
@@ -380,7 +391,11 @@ asm
   jnz @L
 
 @rest:
+{$ifdef FPC}
+  mov rcx, aOutSz               // R10 <- aOutSz
+{$else}
   mov rcx, [rbp + $38]          // R10 <- aOutSz
+{$endif}
   and rcx, 3
   jz @end
 @Lrest:

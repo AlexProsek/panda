@@ -6,8 +6,8 @@ uses
     panda.Intfs
   , panda.Arrays
   , panda.cvArithmetic
-  , System.SysUtils
-  , System.Math
+  , SysUtils
+  , Math
   ;
 
 {$I AsmDefs.inc}

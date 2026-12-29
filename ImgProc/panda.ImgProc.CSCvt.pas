@@ -1494,7 +1494,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm2, s
@@ -1605,7 +1605,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm2, s
@@ -1727,7 +1727,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm2, s
@@ -1858,7 +1858,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm2, s
@@ -1983,7 +1983,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movss xmm1, s
@@ -2119,7 +2119,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movss xmm1, s
@@ -2259,7 +2259,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm1, s
@@ -2399,7 +2399,7 @@ asm
   pop ebx
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pSrc, RDX <- pDst, R8 <- aCount
 asm
   movsd xmm1, s

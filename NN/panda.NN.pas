@@ -11,9 +11,9 @@ uses
   , panda.ArrCmp
   , panda.Math
   , panda.Conv
-  , System.Generics.Collections
-  , System.SysUtils
-  , System.Math
+  , Generics.Collections
+  , SysUtils
+  , Math
   ;
 
 type
@@ -207,7 +207,7 @@ uses
     panda.cvMath
   , panda.DynArrayUtils
   , panda.NN.PoolingLayer
-  , System.TypInfo
+  , TypInfo
   ;
 
 resourcestring

@@ -3,7 +3,7 @@ unit panda.SpecialFunctions;
 interface
 
 uses
-    System.SysUtils
+    SysUtils
   ;
 
 /// <summary>
@@ -43,7 +43,7 @@ procedure BesselIScaledSequence(aMaxOrder: Integer; const aX: Double;
 implementation
 
 uses
-    System.Math
+    Math
   ;
 
 function Bessel0(const arg: Double): Double;
@@ -130,7 +130,7 @@ begin
   k := 1;
   repeat
     previous := Abs(term);
-    oddValue := 2 * Double(k) - 1;
+    oddValue := 2.0 * k - 1;
     term := term * ((oddValue * oddValue - mu) / aX) / (8 * k);
     if Abs(term) > previous then break;
     sum := sum + term;
@@ -149,7 +149,7 @@ begin
   sum := 1;
   k := 1;
   repeat
-    term := term * quarterSquare / (Double(k) * k);
+    term := term * quarterSquare / (1.0 * k * k);
     sum := sum + term;
     Inc(k);
   until term <= sum * 1E-17;
@@ -166,7 +166,7 @@ end;
 procedure BesselIScaledSequence(aMaxOrder: Integer; const aX: Double;
   out aValues: TArray<Double>);
 var k, depth: Int64;
-    ratio: Double;
+    ratio, indexValue: Double;
 begin
   Assert((aMaxOrder >= 0) and (not IsNan(aX) and not IsInfinite(aX)) and (aX >= 0));
   SetLength(aValues, aMaxOrder + 1);
@@ -176,7 +176,8 @@ begin
   end;
 
   // Here every requested order admits the rapidly convergent asymptotic form.
-  if aX > Max(50.0, 2 * Sqr(Double(aMaxOrder))) then begin
+  ratio := aMaxOrder;
+  if aX > Max(50.0, 2 * Sqr(ratio)) then begin
     k := 0;
     while k <= aMaxOrder do begin
       aValues[k] := BesselScaledAsymptotic(k, aX);
@@ -189,7 +190,8 @@ begin
   ratio := 0;
   k := depth;
   while k > 0 do begin
-    ratio := aX / (2 * Double(k) + aX * ratio);
+    indexValue := k;
+    ratio := aX / (2 * indexValue + aX * ratio);
     if k <= aMaxOrder then aValues[k] := ratio;
     Dec(k);
   end;
@@ -204,20 +206,21 @@ end;
 function BesselI(aOrder: Integer; const aX: Double): Double;
 var n, k: Int64;
     magnitude, ratio, relative, scaled, exponentValue, leading, term, sum,
-    logRelative, correction, addend, nextSum: Double;
+    logRelative, correction, addend, nextSum, orderValue, indexValue: Double;
 begin
   Assert((not IsNan(aX) and not IsInfinite(aX)));
   n := Abs(Int64(aOrder));
+  orderValue := n;
   magnitude := Abs(aX);
   if magnitude = 0 then begin
     if n = 0 then Result := 1 else Result := 0;
     exit;
   end;
   if n > magnitude then begin
-    leading := n * (Ln(magnitude) - Ln(2)) - GammaLn(Double(n) + 1);
+    leading := n * (Ln(magnitude) - Ln(2)) - GammaLn(orderValue + 1);
     // The series is bounded above by its leading term times exp(x^2/(4(n+1))).
     // This also resolves enormous integer orders without a long recurrence.
-    if leading + Sqr(magnitude * 0.5) / (Double(n) + 1) < -746 then begin
+    if leading + Sqr(magnitude * 0.5) / (orderValue + 1) < -746 then begin
       Result := 0;
       exit;
     end;
@@ -226,26 +229,28 @@ begin
   if magnitude <= 50 then begin
     // Evaluate the leading term in logarithmic form to avoid n! overflow.
     if n = 0 then leading := 1
-    else leading := Exp(n * (Ln(magnitude) - Ln(2)) - GammaLn(Double(n) + 1));
+    else leading := Exp(n * (Ln(magnitude) - Ln(2)) - GammaLn(orderValue + 1));
     term := 1;
     sum := 1;
     k := 1;
     repeat
+      indexValue := k;
       term := term * (magnitude * 0.5) * (magnitude * 0.5) /
-        (Double(k) * (Double(n) + k));
+        (indexValue * (orderValue + k));
       sum := sum + term;
       Inc(k);
     until term <= sum * 1E-17;
     Result := leading * sum;
   end else begin
-    if magnitude > Max(50.0, 2 * Sqr(Double(n))) then
+    if magnitude > Max(50.0, 2 * Sqr(orderValue)) then
       scaled := BesselScaledAsymptotic(n, magnitude)
     else begin
       ratio := 0;
       relative := 1;
       k := BesselRecurrenceDepth(n, magnitude);
       while k > 0 do begin
-        ratio := magnitude / (2 * Double(k) + magnitude * ratio);
+        indexValue := k;
+        ratio := magnitude / (2 * indexValue + magnitude * ratio);
         if k <= n then relative := relative * ratio;
         Dec(k);
       end;
@@ -257,7 +262,8 @@ begin
         correction := 0;
         k := BesselRecurrenceDepth(n, magnitude);
         while k > 0 do begin
-          ratio := magnitude / (2 * Double(k) + magnitude * ratio);
+          indexValue := k;
+          ratio := magnitude / (2 * indexValue + magnitude * ratio);
           if k <= n then begin
             addend := Ln(ratio) - correction;
             nextSum := logRelative + addend;
@@ -282,8 +288,10 @@ begin
 end;
 
 function BesselI(aOrder: Integer; const aX: Single): Single;
+var x: Double;
 begin
-  Result := BesselI(aOrder, Double(aX));
+  x := aX;
+  Result := BesselI(aOrder, x);
 end;
 
 end.

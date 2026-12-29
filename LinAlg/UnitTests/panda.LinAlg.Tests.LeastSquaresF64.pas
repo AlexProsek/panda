@@ -3,14 +3,14 @@ unit panda.LinAlg.Tests.LeastSquaresF64;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.LinAlg.LeastSquaresF64
   , panda.LinAlg.Base
   ;
 
 type
-  TLeastSquaresF64Tests = class(TTestCase)
+  TLeastSquaresF64Tests = class(TNDATestCase)
   protected
     function Matrix: TArray<TArray<Double>>;
     function RHS: TArray<Double>;

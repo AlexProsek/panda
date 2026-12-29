@@ -3,13 +3,12 @@ unit panda.Tests.cvArithmetic;
 interface
 
 uses
-    TestFramework
-  , panda.Nums
+    panda.Nums
   , panda.Tests.NDATestCase
   , panda.cvMath
   , panda.cvArithmetic
-  , System.SysUtils
-  , System.Math
+  , SysUtils
+  , Math
   ;
 
 type
@@ -20,7 +19,9 @@ type
   protected
     procedure CheckDot2x2(aCount: NativeInt);
   published
+{$ifdef CPUX86}
     procedure MovDupI8;
+{$endif}
     procedure AddVec1_Double;
     procedure AddVec3_Single;
     procedure AddVec3_Double;
@@ -221,6 +222,7 @@ type
 
 {$region 'TTestVectorMath'}
 
+{$ifdef CPUX86}
 procedure _dup_I8_xmm0(value: Byte);
 asm
   mov dl, al
@@ -243,6 +245,8 @@ procedure TTestVectorMath.MovDupI8;
 begin
   test(27);
 end;
+
+{$endif}
 
 procedure TTestVectorMath.AddVec1_Double;
 var A, B, res: Double;

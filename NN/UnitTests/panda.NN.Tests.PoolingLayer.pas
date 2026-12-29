@@ -3,8 +3,7 @@ unit panda.NN.Tests.PoolingLayer;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.NN
   , panda.NN.PoolingLayer

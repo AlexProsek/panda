@@ -21,7 +21,9 @@ type
     class function AsArray<T>(const aItems: array of T; const aDims: array of NativeInt): INDArray<T>; overload;
     class function AsArray<T>(const aItems: array of T): INDArray<T>; overload;
     class function AsArray<T>(const aItems: TNDAUt.TOArray2D<T>): INDArray<T>; overload;
+  {$ifndef FPC}
     class function AsArray<T>(const aItems: TArray<T>): INDArray<T>; overload;
+  {$endif}
 
     class function Range(aHi: Integer): INDArray<Integer>; overload;
     class function Range(aLo, aHi: Integer; aStep: Integer = 1): INDArray<Integer>; overload;
@@ -88,13 +90,15 @@ end;
 
 class function TPaNDALib.AsArray<T>(const aItems: array of T): INDArray<T>;
 begin
-  Result := TNDAUt.AsArray(aItems);
+  Result := TNDAUt.AsArray<T>(aItems);
 end;
 
+{$ifndef FPC}
 class function TPaNDALib.AsArray<T>(const aItems: TArray<T>): INDArray<T>;
 begin
   Result := TDynArrWrapper<T>.Create(aItems);
 end;
+{$endif}
 
 class function TPaNDALib.AsArray<T>(const aItems:TNDAUt.TOArray2D<T>): INDArray<T>;
 begin
@@ -237,7 +241,7 @@ end;
 
 class function TPaNDALib.TryAsDynArray2D<T>(const aArr: INDArray; out aValue: TArray<TArray<T>>): Boolean;
 begin
-  Result := TNDAUt.TryAsDynArray2D<T>(aArr, aValue);
+  Result := TNDAArrayCopy<T>.TryAsDynArray2D(aArr, aValue);
 end;
 
 {$endregion}

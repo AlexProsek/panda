@@ -3,8 +3,8 @@ unit panda.Math;
 interface
 
 uses
-    System.Math
-  , System.SysUtils
+    Math
+  , SysUtils
   , panda.Consts
   , panda.Intfs
   , panda.Arrays
@@ -21,7 +21,7 @@ type
   public type
     // aRes <- dot({X}, {Y}) = (aRes := 0; for i in (0, N - 1): aRes += X[i]*Y[i])
     TDotFunc = procedure (N: NativeInt; X: PByte; IncX: NativeInt; Y: PByte; IncY: NativeInt; aRes: PByte);
-  protected type
+  {$ifdef FPC}public{$else}protected{$endif} type
     // {Y} <- Outer(x, {Y}) = (for i in (0, N - 1): Y[i] := x*Y[i])
     TOuterProdFunc = procedure (N: NativeInt; X, Y: PByte);
     TBlockProc<T> = procedure (const aAt, aRes: INDArray<T>; aFirst, aCount: Int64);
@@ -29,12 +29,12 @@ type
     TDotProc<T> = procedure (pX, pY: TNDA<T>.PT; aCount: NativeInt; out aRes: T);
     TDot2x2Proc<T> = procedure (pR00, pR01, pR10, pR11: TNDA<T>.PT;
       aCount: NativeInt; out D00, D01, D10, D11: T);
-  protected
+  {$ifdef FPC}public{$else}protected{$endif}
     class procedure UpdateIdx(const aIdx: INDIndexSeq; const aValues: TArray<NativeInt>; aSkipIdx: Integer); static;
 
     class procedure DoInnerProd(const aA, aB, aRes: INDArray; aFunc: TDotFunc); static;
     class function MakeInnerProdResBuffer<T>(const aA, aB: INDArray<T>): INDArray<T>; static;
-    class function InnerProdShape(const aAShape, aBShape: TArray<NativeInt>): TArray<NativeInt>; static;
+    class function InnerProdShape(const aAShape, aBShape: TNDAShape): TNDAShape; static;
 
     class procedure DoOuterProd(const aA, aRes: INDArray; aFnc: TOuterProdFunc); static;
 
@@ -230,8 +230,10 @@ uses
   , panda.Arithmetic
   , panda.ArrManip
   , panda.DynArrayUtils
-  , System.Classes
+  , Classes
+{$ifndef FPC}
   , System.Threading
+{$endif}
   ;
 
 {$EXCESSPRECISION OFF} // to prevent Single -> Double conversion by x64 compiler
@@ -639,12 +641,20 @@ begin
     Inc(first, count);
   end;
 
+{$ifdef FPC}
+  I := 0;
+  while I < jobCount do begin
+    aBlockProc(At, G, jobs[I].First, jobs[I].Count);
+    Inc(I);
+  end;
+{$else}
   TParallel.For(0, jobCount - 1,
     procedure (aJob: Integer)
     begin
       aBlockProc(At, G, jobs[aJob].First, jobs[aJob].Count);
     end
   );
+{$endif}
 end;
 
 class function TNDAMath.PrepareMatMul<T>(const aA, aB: INDArray<T>; var aRes, aBt: INDArray<T>): INDArray<T>;
@@ -791,12 +801,20 @@ begin
     Inc(firstPair, count);
   end;
 
+{$ifdef FPC}
+  I := 0;
+  while I < jobs do begin
+    aMatMul(rowsA[I], Bt, rowsC[I]);
+    Inc(I);
+  end;
+{$else}
   TParallel.For(0, Integer(jobs) - 1,
     procedure (aJob: Integer)
     begin
       aMatMul(rowsA[aJob], Bt, rowsC[aJob]);
     end
   );
+{$endif}
 end;
 
 {$endregion}
@@ -850,7 +868,7 @@ end;
 
 function ndaRange(aHi: Double): INDArray<Double>;
 begin
-  Result := ndaRange(0, aHi);
+  Result := ndaRange(Double(0), aHi, Double(1));
 end;
 
 function ndaRange(aLo, aHi: Double; aStep: Double = 1): INDArray<Double>;

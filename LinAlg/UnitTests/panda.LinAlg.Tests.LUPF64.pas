@@ -3,8 +3,7 @@ unit panda.LinAlg.Tests.LUPF64;
 interface
 
 uses
-    TestFramework
-  , panda.Nums
+    panda.Nums
   , panda.Intfs
   , panda.Arrays
   , panda.ArrManip

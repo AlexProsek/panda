@@ -3,10 +3,9 @@ unit panda.Tests.cvCmp;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.cvCmp
-  , System.SysUtils
+  , SysUtils
   ;
 
 type

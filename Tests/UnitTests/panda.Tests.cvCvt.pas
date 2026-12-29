@@ -3,15 +3,14 @@ unit panda.Tests.cvCvt;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.Arrays
   , panda.vCvt
   , panda.Nums
   , panda.cvCvt
-  , System.SysUtils
-  , System.Math
+  , SysUtils
+  , Math
   ;
 
 type
@@ -905,7 +904,7 @@ begin
 
   cvt(PInt64(x), PDouble(y), Length(x));
 
-  CheckEquals([1, -1, Double($100000000)], y, dTol);
+  CheckEquals([1, -1, 4294967296.0], y, dTol);
 end;
 
 procedure TCvtTests.TestCvtI64F64_4;
@@ -917,7 +916,7 @@ begin
 
   cvt(PInt64(x), PDouble(y), Length(x));
 
-  CheckEquals([1, -1, Double($100000000), -Double($100000000)], y, dTol);
+  CheckEquals([1, -1, 4294967296.0, -4294967296.0], y, dTol);
 end;
 
 procedure TCvtTests.TestCvtI64F64_5;
@@ -929,7 +928,7 @@ begin
 
   cvt(PInt64(x), PDouble(y), Length(x));
 
-  CheckEquals([1, -1, Double($100000000), -Double($100000000), -5], y, dTol);
+  CheckEquals([1, -1, 4294967296.0, -4294967296.0, -5], y, dTol);
 end;
 
 procedure TCvtTests.TestCvtF32F64_2;

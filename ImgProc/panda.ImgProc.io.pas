@@ -11,10 +11,10 @@ uses
   , Vcl.Imaging.jpeg
   , Vcl.Imaging.pngimage
   , Vcl.Imaging.GIFimg
-  , System.SysUtils
-  , System.Classes
+  , SysUtils
+  , Classes
   , System.IOUtils
-  , System.TypInfo
+  , TypInfo
   , winapi.Windows
   ;
 
@@ -46,8 +46,27 @@ const
 ///   or metadata-driven rotation is applied. TIFF rows follow WIC decoded order,
 ///   with positive WidthStep. Pixels are copied; no decoder or file is retained.
 /// </remarks>
-function ImportImage(const aFileName: String; aAttrs: Cardinal = 0): IImage;
-function ExportImage(const aImg: IImage; const aFileName: String; aAttrs: Cardinal = 0): Boolean;
+function ImportImage(const aFileName: String; aAttrs: Cardinal = 0): IImage; overload;
+/// <summary>Decodes a complete seekable stream at position zero; returns an owning image.</summary>
+/// <remarks>
+///   aExtension selects the codec, case-insensitively, including the leading dot.
+///   Supports .bmp, .jpg/.jpeg, .png, .gif and .tif/.tiff; unsupported selectors
+///   return nil. Attributes, decoded types and exceptions follow the file overload.
+///   Borrows the stream, advances its position and retains neither it nor its data.
+/// </remarks>
+function ImportImage(aStream: TStream; const aExtension: String;
+  aAttrs: Cardinal = 0): IImage; overload;
+
+function ExportImage(const aImg: IImage; const aFileName: String; aAttrs: Cardinal = 0): Boolean; overload;
+/// <summary>Encodes a borrowed image into an empty seekable stream at position zero.</summary>
+/// <remarks>
+///   aExtension selects .bmp, .jpg/.jpeg, .png or .gif, case-insensitively.
+///   Unsupported selectors or pixel types return False. IEA_RLE applies to Byte
+///   grayscale BMP. Codec/I/O and allocation errors propagate. The stream is
+///   borrowed and advanced, never freed or retained; failures may leave output.
+/// </remarks>
+function ExportImage(const aImg: IImage; aStream: TStream;
+  const aExtension: String; aAttrs: Cardinal = 0): Boolean; overload;
 
 /// <summary>
 ///   Loads a supported file into the caller-owned aBmp. Unsupported extensions
@@ -81,7 +100,7 @@ begin
     WicCheck(Result);
 end;
 
-function LoadTiffBitmap(const aFileName: string; aBmp: Vcl.Graphics.TBitmap): Boolean;
+function LoadTiffBitmap(aStream: TStream; aBmp: Vcl.Graphics.TBitmap): Boolean;
 var initResult: HRESULT;
     gr: TWICImage;
     source: IWICBitmapSource;
@@ -93,7 +112,7 @@ begin
   try
     gr := TWICImage.Create;
     try
-      gr.LoadFromFile(aFileName);
+      gr.LoadFromStream(aStream);
       // Drop alpha in WIC before VCL can premultiply and round the colors.
       WicCheck(WICConvertBitmapSource(GUID_WICPixelFormat24bppBGR, gr.Handle, source));
       if (gr.Width <= 0) or (gr.Height <= 0) then
@@ -124,14 +143,15 @@ end;
 
 {$region 'Bitmap import/export'}
 
-function LoadBitmapFromFile(const AFileName: string; aBmp: Vcl.Graphics.TBitmap): Boolean;
+function LoadBitmapFromStream(aStream: TStream; const aExtension: string;
+  aBmp: Vcl.Graphics.TBitmap): Boolean;
 var ext: string;
     gr: TGraphic;
 begin
-  ext := TPath.GetExtension(AFileName).ToLower;
+  ext := aExtension.ToLower;
 
   if ext.Equals('.tif') or ext.Equals('.tiff') then
-    exit(LoadTiffBitmap(AFileName, aBmp));
+    exit(LoadTiffBitmap(aStream, aBmp));
 
   if ext.Equals('.jpg') or ext.Equals('.jpeg') then
     gr := TJPEGImage.Create
@@ -148,7 +168,7 @@ begin
     exit(False);
 
   try
-    gr.LoadFromFile(AFileName);
+    gr.LoadFromStream(aStream);
     aBmp.Assign(gr);
     Result := True;
   finally
@@ -156,11 +176,12 @@ begin
   end;
 end;
 
-function SaveBitmapToFile(const AFileName: string; aBmp: Vcl.Graphics.TBitmap): Boolean;
+function SaveBitmapToStream(aStream: TStream; const aExtension: string;
+  aBmp: Vcl.Graphics.TBitmap): Boolean;
 var ext: string;
     gr: TGraphic;
 begin
-  ext := TPath.GetExtension(AFileName).ToLower;
+  ext := aExtension.ToLower;
 
   if ext.Equals('.jpg') or ext.Equals('.jpeg') then
     gr := TJPEGImage.Create
@@ -179,10 +200,41 @@ begin
 
   try
     gr.Assign(aBmp);
-    gr.SaveToFile(AFileName);
+    gr.SaveToStream(aStream);
     Result := True;
   finally
     gr.Free;
+  end;
+end;
+
+function LoadBitmapFromFile(const AFileName: string; aBmp: Vcl.Graphics.TBitmap): Boolean;
+var stream: TFileStream;
+    ext: string;
+begin
+  ext := TPath.GetExtension(AFileName).ToLower;
+  if not
+    ((ext = '.bmp') or (ext = '.jpg') or (ext = '.jpeg') or
+    (ext = '.png') or (ext = '.gif') or (ext = '.tif') or (ext = '.tiff'))
+  then
+    exit(False);
+
+  stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    Result := LoadBitmapFromStream(stream, ext, aBmp);
+  finally
+    stream.Free;
+  end;
+end;
+
+function SaveBitmapToFile(const AFileName: string; aBmp: Vcl.Graphics.TBitmap): Boolean;
+var stream: TMemoryStream;
+begin
+  stream := TMemoryStream.Create;
+  try
+    Result := SaveBitmapToStream(stream, TPath.GetExtension(AFileName), aBmp);
+    if Result then stream.SaveToFile(AFileName);
+  finally
+    stream.Free;
   end;
 end;
 
@@ -478,13 +530,12 @@ begin
   end;
 end;
 
-function DecodeTiff(const aFileName: string; aPage: Cardinal): IImage;
+function DecodeTiff(aStream: TStream; aPage: Cardinal): IImage;
 var factory: IWICImagingFactory;
     decoder: IWICBitmapDecoder;
     frame: IWICBitmapFrameDecode;
     source: IWICBitmapSource;
     palette: IWICPalette;
-    fileStream: TFileStream;
     stream: IStream;
     pixelFormat, container: TGUID;
     initResult: HRESULT;
@@ -498,10 +549,8 @@ var factory: IWICImagingFactory;
     I: Integer;
 begin
   initResult := InitializeWic;
-  fileStream := nil;
   try
-    fileStream := TFileStream.Create(aFileName, fmOpenRead or fmShareDenyWrite);
-    stream := TStreamAdapter.Create(fileStream, soReference);
+    stream := TStreamAdapter.Create(aStream, soReference);
     WicCheck(CoCreateInstance(CLSID_WICImagingFactory, nil, CLSCTX_INPROC_SERVER,
       IWICImagingFactory, factory));
     WicCheck(factory.CreateDecoderFromStream(stream, GUID_VendorMicrosoft,
@@ -513,7 +562,7 @@ begin
     if aPage >= pages then
       raise EArgumentOutOfRangeException.Create('TIFF page index is out of range');
     WicCheck(decoder.GetFrame(aPage, frame));
-    ValidateTiffMetadata(frame, fileStream.Size);
+    ValidateTiffMetadata(frame, aStream.Size);
     WicCheck(frame.GetSize(w, h));
     WicCheck(frame.GetPixelFormat(pixelFormat));
     source := frame;
@@ -650,7 +699,6 @@ begin
     frame := nil;
     decoder := nil;
     stream := nil;
-    fileStream.Free;
     factory := nil;
     if Succeeded(initResult) then
       CoUninitialize;
@@ -731,6 +779,8 @@ begin
       CS_Mono8:
         Result := TNDAImg<Byte>.Create(w, h);
       CS_RGB24: begin
+        // Palette-based color images must expand before wrapping RGB storage.
+        if aBmp.PixelFormat <> pf24bit then aBmp.PixelFormat := pf24bit;
         Result := TBmpRGB24.Create(aBmp);
         Inc(aBmpRefCnt);
         exit;
@@ -801,15 +851,10 @@ begin
   end;
 end;
 
-function ImportImage(const aFileName: String; aAttrs: Cardinal): IImage;
-var bmp: Vcl.Graphics.TBitmap;
-    refCnt: Integer;
-    ext: string;
-    isTiff: Boolean;
+procedure CheckImportAttributes(const aExtension: string; aAttrs: Cardinal);
+var isTiff: Boolean;
 begin
-  Result := nil;
-  ext := TPath.GetExtension(aFileName).ToLower;
-  isTiff := ext.Equals('.tif') or ext.Equals('.tiff');
+  isTiff := SameText(aExtension, '.tif') or SameText(aExtension, '.tiff');
   if (aAttrs and not (IIA_PAGE_MASK or Cardinal(IIA_PAGE))) <> 0 then
     raise EArgumentException.Create('Unknown image import attributes');
 
@@ -818,11 +863,41 @@ begin
 
   if ((aAttrs and IIA_PAGE) <> 0) and not isTiff then
     raise EArgumentException.Create('Page selection is supported only for TIFF');
+end;
 
-  if not FileExists(aFileName) then exit;
+function ImportImage(const aFileName: String; aAttrs: Cardinal): IImage;
+var stream: TFileStream;
+    ext: string;
+begin
+  ext := TPath.GetExtension(aFileName);
+  CheckImportAttributes(ext, aAttrs);
+  if not FileExists(aFileName) then exit(nil);
+  if not (SameText(ext, '.bmp') or SameText(ext, '.jpg') or
+    SameText(ext, '.jpeg') or SameText(ext, '.png') or SameText(ext, '.gif') or
+    SameText(ext, '.tif') or SameText(ext, '.tiff')) then exit(nil);
+  stream := TFileStream.Create(aFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    Result := ImportImage(stream, ext, aAttrs);
+  finally
+    stream.Free;
+  end;
+end;
+
+function ImportImage(aStream: TStream; const aExtension: String; aAttrs: Cardinal): IImage;
+var bmp: Vcl.Graphics.TBitmap;
+    refCnt: Integer;
+    ext: string;
+    isTiff: Boolean;
+begin
+  Result := nil;
+  Assert(Assigned(aStream));
+  Assert(aStream.Position = 0);
+  ext := aExtension.ToLower;
+  isTiff := ext.Equals('.tif') or ext.Equals('.tiff');
+  CheckImportAttributes(ext, aAttrs);
 
   if isTiff then begin
-    Result := DecodeTiff(aFileName, (aAttrs and IIA_PAGE_MASK) shr IIA_PAGE_SHIFT);
+    Result := DecodeTiff(aStream, (aAttrs and IIA_PAGE_MASK) shr IIA_PAGE_SHIFT);
     exit;
   end;
 
@@ -831,7 +906,7 @@ begin
   try
     bmp.Canvas.Lock;
     try
-      if LoadBitmapFromFile(aFileName, bmp) then
+      if LoadBitmapFromStream(aStream, ext, bmp) then
         Result := BitmapToImage(bmp, refCnt);
     finally
       bmp.Canvas.Unlock;
@@ -846,7 +921,7 @@ end;
 
 {$region 'Image export functions'}
 
-procedure SaveBitmapUI8(const aImg: IImage; const aFileName: String);
+procedure SaveBitmapUI8(const aImg: IImage; aStream: TStream);
 var bmp: Vcl.Graphics.TBitmap;
     I, J, w, h, ws, palCount: Integer;
     pIn, pOut: PByte;
@@ -856,7 +931,7 @@ begin
   if not Assigned(aImg) then exit;
 
   if Supports(aImg, IBitmapImage, ibmp) then begin
-    ibmp.Bitmap.SaveToFile(aFileName);
+    ibmp.Bitmap.SaveToStream(aStream);
     exit;
   end;
 
@@ -885,7 +960,7 @@ begin
         Inc(pIn, ws);
       end;
 
-      bmp.SaveToFile(aFileName);
+      bmp.SaveToStream(aStream);
     finally
       bmp.Canvas.Unlock;
     end;
@@ -894,14 +969,13 @@ begin
   end;
 end;
 
-procedure SaveBitmapUI8_RLE(const aImg: IImage; const aFileName: String); overload;
+procedure SaveBitmapUI8_RLE(const aImg: IImage; aStream: TStream);
 var hdr: BITMAPFILEHEADER;
     pbih: BITMAPINFOHEADER;
     iw: TRLE8ImageWriter;
     I, J, w, h, ws: Integer;
     pRow: PByte;
     pal: array [0..255] of PALETTEENTRY;
-    fs: TFileStream;
 begin
 
   w := aImg.Width;
@@ -938,15 +1012,10 @@ begin
   hdr.bfReserved2 := 0;
   hdr.bfOffBits := SizeOf(hdr) + pbih.biSize + pbih.biClrUsed * SizeOf(TRGBQUAD);
 
-  fs := TFileStream.Create(aFileName, fmCreate or fmOpenWrite);
-  try
-    fs.Write(hdr, SizeOf(hdr));
-    fs.Write(pbih, SizeOf(pbih));
-    fs.Write(pal, SizeOf(pal));
-    fs.WriteData(iw.Data, iw.ByteCount);
-  finally
-    fs.Free;
-  end;
+  aStream.WriteBuffer(hdr, SizeOf(hdr));
+  aStream.WriteBuffer(pbih, SizeOf(pbih));
+  aStream.WriteBuffer(pal, SizeOf(pal));
+  aStream.WriteBuffer(iw.Data^, iw.ByteCount);
 end;
 
 function ImageToBitmapRGB24(const aImg: IImage): Vcl.Graphics.TBitmap;
@@ -1004,25 +1073,29 @@ begin
   end;
 end;
 
-function ExportImage(const aImg: IImage; const aFileName: String; aAttrs: Cardinal): Boolean;
+function ExportImage(const aImg: IImage; aStream: TStream;
+  const aExtension: String; aAttrs: Cardinal): Boolean;
 var ibmp: IBitmapImage;
     bmp: VCL.Graphics.TBitmap;
 begin
-  if aFileName.ToLower.EndsWith('.bmp') and
-    (aImg.GetItemType = TypeInfo(Byte))
+  Assert(Assigned(aStream));
+  Assert((aStream.Position = 0) and (aStream.Size = 0));
+
+  if
+    SameText(aExtension, '.bmp') and (aImg.GetItemType = TypeInfo(Byte))
   then begin
     // grayscale bitmap is treated differently because
     // the standard export procedure converts an image to RGB
     if (aAttrs and IEA_RLE) <> 0 then
-      SaveBitmapUI8_RLE(aImg, aFileName)
+      SaveBitmapUI8_RLE(aImg, aStream)
     else
-      SaveBitmapUI8(aImg, aFileName);
+      SaveBitmapUI8(aImg, aStream);
 
    exit(True);
   end;
 
   if Supports(aImg, IBitmapImage, ibmp) then begin
-    Result := SaveBitmapToFile(aFileName, ibmp.Bitmap);
+    Result := SaveBitmapToStream(aStream, aExtension, ibmp.Bitmap);
     exit;
   end;
 
@@ -1030,9 +1103,21 @@ begin
   if not Assigned(bmp) then exit(False);
 
   try
-    Result := SaveBitmapToFile(aFileName, bmp);
+    Result := SaveBitmapToStream(aStream, aExtension, bmp);
   finally
     bmp.Free;
+  end;
+end;
+
+function ExportImage(const aImg: IImage; const aFileName: String; aAttrs: Cardinal): Boolean;
+var stream: TMemoryStream;
+begin
+  stream := TMemoryStream.Create;
+  try
+    Result := ExportImage(aImg, stream, TPath.GetExtension(aFileName), aAttrs);
+    if Result then stream.SaveToFile(aFileName);
+  finally
+    stream.Free;
   end;
 end;
 

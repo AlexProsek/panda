@@ -3,7 +3,7 @@ unit panda.cvMath;
 interface
 
 uses
-    System.Math
+    Math
   , panda.Nums
   ;
 
@@ -301,7 +301,7 @@ begin
     res := res + aData^;
     Inc(aData);
   end;
-  Result := Single(res);
+  Result := res;
 end;
 {$endif}
 
@@ -691,7 +691,7 @@ end;
 
 procedure cvMinMax(pData: PDouble; aCount: NativeInt; var aMin, aMax: Double);
 {$if defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pData, RDX <- aCount, R8 <- @aMin, R9 <- @aMax
 asm
 {$ifdef DEBUG}
@@ -809,7 +809,11 @@ asm
   push edi
   mov edi, ecx
   movddup xmm0, [eax]
+{$ifdef FPC}
+  movddup xmm1, [rip + cAbsMaskF64]
+{$else}
   movddup xmm1, cAbsMaskF64
+{$endif}
   andpd xmm0, xmm1
   mov ecx, edx
   shr ecx, 2
@@ -844,7 +848,7 @@ asm
   pop edi
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pData, RDX <- aCount, R8 <- @aMax
 asm
 {$ifdef DEBUG}
@@ -855,7 +859,7 @@ asm
 {$endif}
 @begin:
   movddup xmm0, [rcx]
-  movddup xmm1, cAbsMaskF64
+  movddup xmm1, [rip + cAbsMaskF64]
   andpd xmm0, xmm1
   mov rax, rdx
   shr rax, 2

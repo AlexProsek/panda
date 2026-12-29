@@ -3,11 +3,11 @@ unit panda.Tests.SpecialFunctions;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   ;
 
 type
-  TSpecialFunctionTests = class(TTestCase)
+  TSpecialFunctionTests = class(TNDATestCase)
   private
     procedure CheckRelative(aExpected, aActual: Double; aTolerance: Double = 1E-13);
   published
@@ -28,8 +28,8 @@ type
 implementation
 
 uses
-    System.SysUtils
-  , System.Math
+    SysUtils
+  , Math
   , panda.SpecialFunctions
   ;
 
@@ -64,7 +64,7 @@ procedure TSpecialFunctionTests.LegacyFunctions;
 begin
   CheckRelative(1.2660658480342601, Bessel0(1));
 
-  CheckEquals(0.0, GammaLn(Double(1)), 1E-14);
+  CheckEquals(0.0, GammaLn(Double(1.0)), 1E-14);
 
   CheckEquals(0.5723649429247001, GammaLn(Double(0.5)), 1E-14);
 
@@ -75,28 +75,28 @@ end;
 
 procedure TSpecialFunctionTests.BesselOrigin;
 begin
-  CheckEquals(1.0, BesselI(0, Double(0)), 0);
+  CheckEquals(1.0, BesselI(0, Double(0.0)), 0);
 
-  CheckEquals(0.0, BesselI(1, Double(0)), 0);
+  CheckEquals(0.0, BesselI(1, Double(0.0)), 0);
 
-  CheckEquals(0.0, BesselI(10, Double(0)), 0);
+  CheckEquals(0.0, BesselI(10, Double(0.0)), 0);
 end;
 
 procedure TSpecialFunctionTests.BesselReferences;
 begin
-  CheckRelative(1.2660658777520083356, BesselI(0, Double(1)));
+  CheckRelative(1.2660658777520083356, BesselI(0, Double(1.0)));
 
-  CheckRelative(0.5651591039924850272, BesselI(1, Double(1)));
+  CheckRelative(0.5651591039924850272, BesselI(1, Double(1.0)));
 
-  CheckRelative(0.13574766976703828118, BesselI(2, Double(1)));
+  CheckRelative(0.13574766976703828118, BesselI(2, Double(1.0)));
 
-  CheckRelative(2.7529480398368736252E-10, BesselI(10, Double(1)));
+  CheckRelative(2.7529480398368736252E-10, BesselI(10, Double(1.0)));
 
-  CheckRelative(2815.7166284662544715, BesselI(0, Double(10)));
+  CheckRelative(2815.7166284662544715, BesselI(0, Double(10.0)));
 
-  CheckRelative(1.0737517071310738235E42, BesselI(0, Double(100)));
+  CheckRelative(1.0737517071310738235E42, BesselI(0, Double(100.0)));
 
-  CheckRelative(1.0683693903381624812E42, BesselI(1, Double(100)));
+  CheckRelative(1.0683693903381624812E42, BesselI(1, Double(100.0)));
 end;
 
 procedure TSpecialFunctionTests.BesselTinyArgument;
@@ -115,18 +115,18 @@ end;
 
 procedure TSpecialFunctionTests.BesselParity;
 begin
-  CheckRelative(BesselI(3, Double(2)), BesselI(-3, Double(2)));
+  CheckRelative(BesselI(3, Double(2.0)), BesselI(-3, Double(2.0)));
 
-  CheckRelative(-BesselI(3, Double(2)), BesselI(3, Double(-2)));
+  CheckRelative(-BesselI(3, Double(2.0)), BesselI(3, Double(-2.0)));
 
-  CheckRelative(BesselI(2, Double(2)), BesselI(2, Double(-2)));
+  CheckRelative(BesselI(2, Double(2.0)), BesselI(2, Double(-2.0)));
 end;
 
 procedure TSpecialFunctionTests.BesselSingle;
 begin
-  CheckRelative(1.2660658777520083356, BesselI(0, Single(1)), 1E-6);
+  CheckRelative(1.2660658777520083356, BesselI(0, Single(1.0)), 1E-6);
 
-  CheckRelative(0.13574766976703828118, BesselI(2, Single(1)), 1E-6);
+  CheckRelative(0.13574766976703828118, BesselI(2, Single(1.0)), 1E-6);
 end;
 
 procedure TSpecialFunctionTests.ScaledReferences;
@@ -143,11 +143,11 @@ end;
 
 procedure TSpecialFunctionTests.BesselScaledUnderflow;
 begin
-  CheckRelative(4.6745252365944256010E-144, BesselI(1000, Double(500)));
+  CheckRelative(4.6745252365944256010E-144, BesselI(1000, Double(500.0)));
 
-  CheckEquals(0.0, BesselI(Low(Integer), Double(1)), 0);
+  CheckEquals(0.0, BesselI(Low(Integer), Double(1.0)), 0);
 
-  CheckEquals(0.0, BesselI(200, Double(1)), 0);
+  CheckEquals(0.0, BesselI(200, Double(1.0)), 0);
 end;
 
 procedure TSpecialFunctionTests.ScaledOrigin;

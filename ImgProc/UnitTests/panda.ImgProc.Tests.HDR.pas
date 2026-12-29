@@ -3,8 +3,7 @@ unit panda.ImgProc.Tests.HDR;
 interface
 
 uses
-    TestFramework
-  , System.SysUtils
+    System.SysUtils
   , panda.Intfs
   , panda.Arrays
   , panda.ArrManip

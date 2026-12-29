@@ -15,12 +15,25 @@ uses
 
 type
   TCsCvtTests = class(TNDAPerformanceTestCase)
+  protected
+    procedure MeasureSwitchByteRGBChannels(aCount, aIterations: Integer);
   published
+    procedure TestSwitchByteRGBChannels;
+    procedure TestSwitchByteRGBChannels_Block;
+    procedure TestSwitchByteRGBChannels_Tail;
     procedure TestRGB24ToUI8;
     procedure TestRGB24ToF32;
     procedure TestUI8ToRGB24;
     procedure TestUI8ToF32;
+    procedure TestUI8ToF64;
+    procedure TestUI16ToF64;
+    procedure TestUI8ToUI16;
+    procedure TestUI16ToUI8;
+    procedure TestUI16ToF32;
     procedure TestF32ToUI8;
+    procedure TestF32ToUI16;
+    procedure TestF64ToUI8;
+    procedure TestF64ToUI16;
     procedure TestRGB24ToHue;
     procedure TestRGB24ToHSV;
     procedure TestRGB24ToHue_Red;
@@ -39,6 +52,39 @@ type
 implementation
 
 {$region 'TCsCvtTests'}
+
+procedure TCsCvtTests.MeasureSwitchByteRGBChannels(aCount, aIterations: Integer);
+var src, dst: TArray<Byte>;
+    I: Integer;
+begin
+  SetLength(src, 3 * aCount);
+  SetLength(dst, 3 * aCount);
+  I := 0;
+  while I < Length(src) do begin
+    src[I] := (I * 73 + 19) mod 256;
+    Inc(I);
+  end;
+  _switchChannelsUI8C3(PByte(src), PByte(dst), aCount);
+
+  SWStart;
+  DoTestLoop(procedure begin _switchChannelsUI8C3(PByte(src), PByte(dst), aCount) end, aIterations);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestSwitchByteRGBChannels;
+begin
+  MeasureSwitchByteRGBChannels(1000000, 100);
+end;
+
+procedure TCsCvtTests.TestSwitchByteRGBChannels_Block;
+begin
+  MeasureSwitchByteRGBChannels(4, 1000000);
+end;
+
+procedure TCsCvtTests.TestSwitchByteRGBChannels_Tail;
+begin
+  MeasureSwitchByteRGBChannels(7, 1000000);
+end;
 
 procedure TCsCvtTests.TestRGB24ToUI8;
 var src: TArray<TRGB24>;
@@ -92,16 +138,176 @@ begin
   SWStop;
 end;
 
-procedure TCsCvtTests.TestF32ToUI8;
-var src: TArray<Single>;
-    dst: TArray<Byte>;
+procedure TCsCvtTests.TestUI8ToF64;
+var src: TArray<Byte>;
+    dst: TArray<Double>;
+    I: Integer;
 const N = 1000000;
 begin
   SetLength(src, N);
   SetLength(dst, N);
+  I := 0;
+  while I < N do begin
+    src[I] := I mod 256;
+    Inc(I);
+  end;
+
+  cscvtUI8ToF64(PByte(src), PByte(dst), N);
+
+  SWStart;
+  DoTestLoop(procedure begin cscvtUI8ToF64(PByte(src), PByte(dst), N) end, 10);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestUI16ToF64;
+var src: TArray<Word>;
+    dst: TArray<Double>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  I := 0;
+  while I < N do begin
+    src[I] := I mod 65536;
+    Inc(I);
+  end;
+
+  cscvtUI16ToF64(PByte(src), PByte(dst), N);
+
+  SWStart;
+  DoTestLoop(procedure begin cscvtUI16ToF64(PByte(src), PByte(dst), N) end, 10);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestUI8ToUI16;
+var src: TArray<Byte>;
+    dst: TArray<Word>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  I := 0;
+  while I < N do begin
+    src[I] := I mod 256;
+    Inc(I);
+  end;
+
+  cscvtUI8ToUI16(PByte(src), PByte(dst), N);
+
+  SWStart;
+  DoTestLoop(procedure begin cscvtUI8ToUI16(PByte(src), PByte(dst), N) end, 10);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestUI16ToUI8;
+var src: TArray<Word>;
+    dst: TArray<Byte>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  I := 0;
+  while I < N do begin
+    src[I] := I mod 65536;
+    Inc(I);
+  end;
+
+  cscvtUI16ToUI8(PByte(src), PByte(dst), N);
+
+  SWStart;
+  DoTestLoop(procedure begin cscvtUI16ToUI8(PByte(src), PByte(dst), N) end, 10);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestUI16ToF32;
+var src: TArray<Word>;
+    dst: TArray<Single>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  I := 0;
+  while I < N do begin
+    src[I] := I mod 65536;
+    Inc(I);
+  end;
+
+  cscvtUI16ToF32(PByte(src), PByte(dst), N);
+
+  SWStart;
+  DoTestLoop(procedure begin cscvtUI16ToF32(PByte(src), PByte(dst), N) end, 10);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestF32ToUI8;
+var src: TArray<Single>;
+    dst: TArray<Byte>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  RandSeed := 1234;
+  for I := 0 to High(src) do
+    src[I] := 1.1 * (Random() - 0.5) + 0.5;
 
   SWStart;
   cscvtF32ToUI8(PByte(src), PByte(dst), N);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestF32ToUI16;
+var src: TArray<Single>;
+    dst: TArray<Word>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  RandSeed := 1234;
+  for I := 0 to High(src) do
+    src[I] := 1.1 * (Random() - 0.5) + 0.5;
+
+  SWStart;
+  cscvtF32ToUI16(PByte(src), PByte(dst), N);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestF64ToUI8;
+var src: TArray<Double>;
+    dst: TArray<Byte>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  RandSeed := 1234;
+  for I := 0 to High(src) do
+    src[I] := 1.1 * (Random() - 0.5) + 0.5;
+
+  SWStart;
+  cscvtF64ToUI8(PByte(src), PByte(dst), N);
+  SWStop;
+end;
+
+procedure TCsCvtTests.TestF64ToUI16;
+var src: TArray<Double>;
+    dst: TArray<Word>;
+    I: Integer;
+const N = 1000000;
+begin
+  SetLength(src, N);
+  SetLength(dst, N);
+  RandSeed := 1234;
+  for I := 0 to High(src) do
+    src[I] := 1.1 * (Random() - 0.5) + 0.5;
+
+  SWStart;
+  cscvtF64ToUI16(PByte(src), PByte(dst), N);
   SWStop;
 end;
 

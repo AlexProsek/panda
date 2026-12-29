@@ -6,8 +6,8 @@ uses
     panda.Intfs
   , panda.Arrays
   , panda.Consts
-  , System.SysUtils
-  , System.Math
+  , SysUtils
+  , Math
   ;
 
 type

@@ -4,7 +4,7 @@ interface
 
 uses
     panda.Nums
-  , System.Math
+  , Math
   ;
 
 {$I AsmDefs.inc}
@@ -103,7 +103,7 @@ end;
 
 function dcLn(const aX: TCmplx128): TCmplx128;
 begin
-  Result.Re := System.Math.LogN(Exp(1), aX.Abs);
+  Result.Re := Math.LogN(Exp(1), aX.Abs);
   Result.Im := aX.Arg;
 end;
 
@@ -171,12 +171,29 @@ end;
 // Share stable hyperbolic factors between complex sine and cosine.
 procedure dSinhCosh(aX: Double; out aSinh, aCosh: Double); inline;
 var magnitude, t, reciprocal: Double;
+{$ifdef FPC}
+    term, next: Double;
+    divisor: Integer;
+{$endif}
 begin
   magnitude := Abs(aX);
   if magnitude < 0.5 then begin
     // Sinh in the RTL rounds small arguments to zero. ExpMinus1 also avoids
     // the cancellation in Exp(y) - Exp(-y) near the real axis.
+{$ifdef FPC}
+    t := magnitude;
+    term := magnitude;
+    divisor := 2;
+    while True do begin
+      term := term * (magnitude / divisor);
+      next := t + term;
+      if next = t then Break;
+      t := next;
+      Inc(divisor);
+    end;
+{$else}
     t := ExpMinus1(magnitude);
+{$endif}
     reciprocal := 1 / (1 + t);
     aSinh := 0.5 * (t + t * reciprocal);
     aCosh := 1 + 0.5 * t * t * reciprocal;
@@ -247,19 +264,19 @@ end;
 // Both functions use a sum of squares near the real axis and exponentially
 // scaled formulas away from it. Cotangent is evaluated directly near its poles.
 function dcTan(const aX: TCmplx128): TCmplx128;
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
 const
   cPiHalfHi = Double(1.57079632673412561417);
   cPiHalfMid = Double(6.07710050630396597660E-11);
   cPiHalfLo = Double(2.02226624879595063154E-21);
 {$endif}
 var s, c, a, b, t, q, d, scale, u, v: Double;
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
     quadrant: Integer;
 {$endif}
 begin
   SinCos(aX.Re, s, c);
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
   // Correct x87 argument reduction near zeros of either component. The split
   // products are exact for these moderate arguments; tiny residuals survive.
   if (Min(Abs(s), Abs(c)) < 1E-8) and (Abs(aX.Re) < 1E5) then begin
@@ -279,7 +296,7 @@ begin
   b := s;
   if Abs(aX.Im) <= 0.5 then begin
     // Tanh retains tiny arguments, unlike a difference of exponentials.
-    t := Tanh(aX.Im);
+    t := {$ifdef FPC}dSinh(aX.Im) / dCosh(aX.Im){$else}Tanh(aX.Im){$endif};
     u := b * t;
     scale := Max(Abs(a), Abs(u));
     if scale < 1E-150 then begin
@@ -339,19 +356,19 @@ begin
 end;
 
 function dcCot(const aX: TCmplx128): TCmplx128;
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
 const
   cPiHalfHi = Double(1.57079632673412561417);
   cPiHalfMid = Double(6.07710050630396597660E-11);
   cPiHalfLo = Double(2.02226624879595063154E-21);
 {$endif}
 var s, c, a, b, t, q, d, scale, u, v: Double;
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
     quadrant: Integer;
 {$endif}
 begin
   SinCos(aX.Re, s, c);
-{$ifdef CPUX86}
+{$if defined(CPUX86) or defined(FPC)}
   // Correct x87 argument reduction near zeros of either component. The split
   // products are exact for these moderate arguments; tiny residuals survive.
   if (Min(Abs(s), Abs(c)) < 1E-8) and (Abs(aX.Re) < 1E5) then begin
@@ -371,7 +388,7 @@ begin
   b := c;
   if Abs(aX.Im) <= 0.5 then begin
     // Tanh retains tiny arguments, unlike a difference of exponentials.
-    t := Tanh(aX.Im);
+    t := {$ifdef FPC}dSinh(aX.Im) / dCosh(aX.Im){$else}Tanh(aX.Im){$endif};
     u := b * t;
     scale := Max(Abs(a), Abs(u));
     if scale < 1E-150 then begin

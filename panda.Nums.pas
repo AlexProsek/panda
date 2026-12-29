@@ -3,8 +3,8 @@ unit panda.Nums;
 interface
 
 uses
-    System.Math
-  , System.SysUtils
+    Math
+  , SysUtils
   ;
 
 {$I AsmDefs.inc}
@@ -15,7 +15,9 @@ type
 
   TCmplx64 = record
     Re, Im: Single;
-    procedure Init(aRe, aIm: Single); inline;
+    // FPC inlining can overwrite an aliased source field before evaluating the other argument.
+    // Keep aliased calls such as z.Init(-z.Im, z.Re) safe under FPC 3.2.2.
+    procedure Init(aRe, aIm: Single); {$ifndef FPC}inline;{$endif}
     function Abs: Single; inline;
     function AbsSquare: Single; inline;
     function Conjugate: TCmplx64; inline;
@@ -33,7 +35,7 @@ type
 
   TCmplx128 = record
     Re, Im: Double;
-    procedure Init(const aRe, aIm: Double); inline;
+    procedure Init(const aRe, aIm: Double); {$ifndef FPC}inline;{$endif}
     class operator Implicit(const A: Double): TCmplx128; inline;
     class operator Explicit(const A: TCmplx64): TCmplx128; inline;
     class operator Explicit(const A: TCmplx128): TCmplx64; inline;
@@ -302,12 +304,12 @@ end;
 
 class operator TCmplx64.Equal(const A, B: TCmplx64): Boolean;
 begin
-  Result := System.Math.IsZero(A.Re - B.Re) and System.Math.IsZero(A.Im - B.Im);
+  Result := Math.IsZero(A.Re - B.Re) and Math.IsZero(A.Im - B.Im);
 end;
 
 class operator TCmplx64.NotEqual(const A, B: TCmplx64): Boolean;
 begin
-  Result := not (System.Math.IsZero(A.Re - B.Re) and System.Math.IsZero(A.Im - B.Im));
+  Result := not (Math.IsZero(A.Re - B.Re) and Math.IsZero(A.Im - B.Im));
 end;
 
 {$endregion}
@@ -369,7 +371,7 @@ end;
 
 function TCmplx128.IsZero(const aEpsilon: Double): Boolean;
 begin
-  Result := System.Math.IsZero(Self.Re, aEpsilon) and System.Math.IsZero(Self.Im, aEpsilon);
+  Result := Math.IsZero(Self.Re, aEpsilon) and Math.IsZero(Self.Im, aEpsilon);
 end;
 
 function TCmplx128.IsExactZero: Boolean;
@@ -493,12 +495,12 @@ end;
 
 class operator TCmplx128.Equal(const A, B: TCmplx128): Boolean;
 begin
-  Result := System.Math.IsZero(A.Re - B.Re) and System.Math.IsZero(A.Im - B.Im);
+  Result := Math.IsZero(A.Re - B.Re) and Math.IsZero(A.Im - B.Im);
 end;
 
 class operator TCmplx128.NotEqual(const A, B: TCmplx128): Boolean;
 begin
-  Result := not (System.Math.IsZero(A.Re - B.Re) and System.Math.IsZero(A.Im - B.Im));
+  Result := not (Math.IsZero(A.Re - B.Re) and Math.IsZero(A.Im - B.Im));
 end;
 
 {$endregion}

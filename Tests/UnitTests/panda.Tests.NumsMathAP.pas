@@ -4,7 +4,6 @@ interface
 
 uses
     SysUtils
-  , TestFramework
   , panda.Tests.NDATestCase
   , panda.NumsAP
   , panda.NumsMathAP
@@ -787,12 +786,12 @@ begin
 
   actual := RealCosh(zero);
 
-  CheckTrue(actual = 1);
+  CheckTrue(actual = 1.0);
   CheckEquals(128, actual.BinDigitCount);
 
   actual := RealSec(zero);
 
-  CheckTrue(actual = 1);
+  CheckTrue(actual = 1.0);
   CheckEquals(128, actual.BinDigitCount);
 end;
 
@@ -834,7 +833,7 @@ begin
 
   actual := RealCosh(tiny);
 
-  CheckTrue(actual = 1);
+  CheckTrue(actual = 1.0);
 
   actual := RealCsc(tiny);
 
@@ -842,7 +841,7 @@ begin
 
   actual := RealSec(tiny);
 
-  CheckTrue(actual = 1);
+  CheckTrue(actual = 1.0);
 end;
 
 procedure TBigRealMathTests.TestHyperbolicThreshold;
@@ -892,13 +891,13 @@ begin
 
   actual := RealTanh(x);
 
-  CheckTrue(actual = 1);
+  CheckTrue(actual = 1.0);
 
   x := TReal.One(128).Mul2Exp(2000);
 
   actual := RealTanh(-x);
 
-  CheckTrue(actual = -1);
+  CheckTrue(actual = -1.0);
   CheckEquals(128, actual.BinDigitCount);
 end;
 
@@ -994,8 +993,8 @@ begin
 
   CheckTrue(WithinTwoUlps(actual, expected));
 
-  expected := RealArcTan(RealSqrt((x.BinaryRoundTo(512) - 1) *
-    (x.BinaryRoundTo(512) + 1))).BinaryRoundTo(256);
+  expected := RealArcTan(RealSqrt((x.BinaryRoundTo(512) - TInteger(1)) *
+    (x.BinaryRoundTo(512) + TInteger(1)))).BinaryRoundTo(256);
 
   actual := RealArcSec(x);
 
@@ -1315,7 +1314,7 @@ var a: TReal;
 begin
   a := RealExp(0, 128);
 
-  CheckTrue(a = 1);
+  CheckTrue(a = 1.0);
   CheckEquals(128, a.BinDigitCount);
 end;
 
@@ -1991,8 +1990,8 @@ begin
   s := RealSin(a);
   c := RealCos(a);
 
-  ds := Sin(2);
-  dc := Cos(2);
+  ds := 0.9092974268256816953960;
+  dc := -0.4161468365471423869976;
   CheckEquals(ds, s.AsDouble, 0);
   CheckEquals(dc, c.AsDouble, 0);
 end;
@@ -2113,7 +2112,7 @@ begin
   RealSinCos(a, s, c);
 
   CheckTrue(s.IsZeroQ);
-  CheckTrue(c = 1);
+  CheckTrue(c = 1.0);
   CheckEquals(a.BinDigitCount, s.BinDigitCount);
   CheckEquals(a.BinDigitCount, c.BinDigitCount);
 end;
@@ -2137,8 +2136,8 @@ begin
 
   RealSinCos(a, s, c);
 
-  ds := Sin(2);
-  dc := Cos(2);
+  ds := 0.9092974268256816953960;
+  dc := -0.4161468365471423869976;
   CheckEquals(ds, s.AsDouble, 0);
   CheckEquals(dc, c.AsDouble, 0);
   CheckEquals(a.BinDigitCount, s.BinDigitCount);
@@ -2534,12 +2533,12 @@ begin
 
   actual := CmplxCosh(z);
 
-  CheckTrue(actual.Re = 1);
+  CheckTrue(actual.Re = 1.0);
   CheckTrue(actual.Im.IsZeroQ);
 
   actual := CmplxSec(z);
 
-  CheckTrue(actual.Re = 1);
+  CheckTrue(actual.Re = 1.0);
   CheckTrue(actual.Im.IsZeroQ);
 end;
 
@@ -2845,7 +2844,10 @@ begin
       z.Init(x, (j * tiny).BinaryRoundTo(256));
       expected.Init(halfPi, acoshTwo.BinaryRoundTo(256));
       expected.Re.Signum := x.Signum;
-      if j = 0 then expected.Im.Signum := -x.Signum else expected.Im.Signum := -j;
+      if j = 0 then
+        expected.Im.Signum := -x.Signum
+      else
+        expected.Im.Signum := -j;
 
       actual := CmplxArcCsc(z);
 
@@ -2903,8 +2905,8 @@ begin
   end;
 
   x := TReal.One(256) + TReal.One(256).Mul2Exp(-200);
-  root := RealArcTan(RealSqrt((x.BinaryRoundTo(512) - 1) *
-    (x.BinaryRoundTo(512) + 1))).BinaryRoundTo(256);
+  root := RealArcTan(RealSqrt((x.BinaryRoundTo(512) - TInteger(1)) *
+    (x.BinaryRoundTo(512) + TInteger(1)))).BinaryRoundTo(256);
   z.Init(x, TReal.Zero(256));
 
   actual := CmplxArcSec(z);

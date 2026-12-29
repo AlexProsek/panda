@@ -7,14 +7,7 @@ interface
 {$endif}
 
 uses
-{$ifndef FPC}
-    TestFramework
-{$else}
-    fpcunit
-  , testutils
-  , testregistry
-{$endif}
-  , SysUtils
+    SysUtils
   , panda.Intfs
   , panda.Arrays
   , panda.Nums
@@ -3527,9 +3520,11 @@ end;
 
 {$region 'TBinMapTests'}
 
+{$ifndef FPC}
 type
   TNDAUt = class(panda.Arrays.TNDAUt)
   end;
+{$endif}
 
 // A <- Fb(A, B) = 2*A - B
 procedure Fb(N: NativeInt; A: PByte; IncA: NativeInt; B: PByte; IncB: NativeInt);
@@ -4023,7 +4018,8 @@ begin
   a := TNDAUt.Full<Integer>([3], 0);
   b := iRng2NDA([3, 2]);
 
-  ExpectedException := ENDAMapError;
+  //ExpectedException := ENDAMapError;
+  ExpectException(ENDAMapError);
   TNDAUt.MapL(a, b, Fa);
 end;
 
@@ -4065,7 +4061,7 @@ begin
   a := TNDAUt.AsArray<Integer>([[1], [2], [3]]);
   b := TNDAUt.AsArray<Integer>([[1, 2, 3], [4, 5, 6], [7, 8, 9]]);
 
-  ExpectedException := ENDAMapError;
+  ExpectException(ENDAMapError);
 
   TNDAUt.MapR(a, b, Fb);
 end;
@@ -4386,7 +4382,7 @@ begin
 
   // The Double intermediate rounds this value to the exact Single midpoint.
   CheckImageConversion<Int64, Single>(
-    [(Int64(1) shl 62) + (Int64(1) shl 38) + 1], [Single(Int64(1) shl 62)]);
+    [(Int64(1) shl 62) + (Int64(1) shl 38) + 1], [4611686018427387904.0]);
 end;
 
 

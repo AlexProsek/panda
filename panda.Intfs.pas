@@ -8,8 +8,8 @@ interface
 
 uses
 {$ifndef FPC}
-    System.TypInfo
-  , System.SysUtils
+    TypInfo
+  , SysUtils
 {$else}
     TypInfo
   , SysUtils
@@ -181,6 +181,9 @@ type
   function FContiguousQ(const aArr: INDArray): Boolean; inline;
   function ContiguousQ(const aArr: INDArray): Boolean; inline;
   function WriteableQ(const aArr: INDArray): Boolean; inline;
+{$ifdef FPC}
+  function GetTypeName(aType: PTypeInfo): String;
+{$endif}
 
   procedure GetMatSpec(const aArr: INDArray; out aSpec: TMatSpec);
   procedure SwapMatAxes(var aSpec: TMatSpec);
@@ -263,6 +266,13 @@ function WriteableQ(const aArr: INDArray): Boolean;
 begin
   Result := (aArr.Flags and NDAF_WRITEABLE) <> 0;
 end;
+
+{$ifdef FPC}
+function GetTypeName(aType: PTypeInfo): String;
+begin
+  Result := String(aType^.Name);
+end;
+{$endif}
 
 {$region 'TNDArray<T>'}
 

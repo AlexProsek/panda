@@ -3,8 +3,7 @@ unit panda.Tests.DynArrayUtils;
 interface
 
 uses
-    TestFramework
-  , panda.DynArrayUtils
+    panda.DynArrayUtils
   , panda.Tests.NDATestCase
   ;
 
@@ -18,7 +17,18 @@ type
   end;
 
   TDynArrUtilTests = class(TNDATestCase)
-  private
+  protected
+    function RoundCoordinate(const aX: Double): Integer;
+    function RoundCoordinates(const aX, aY: Double): Integer;
+    function IsEven(const aValue: Integer): Boolean;
+    function AlwaysTrue(const aValue: Integer): Boolean;
+    function DoubleValue(const aValue: Integer): Integer;
+    function IncrementValue(const aValue: Integer): Integer;
+    function AddIndex(const aValue: Integer; const aIdx: Integer): Integer;
+    function IntegerString(const aValue: Integer): String;
+    function AbsoluteKey(const aValue: Integer): Integer;
+    function WindowFirst(const aWin: TArray<Integer>): Integer;
+    function WindowSum(const aWin: TArray<Integer>): Integer;
     procedure CheckNInts(const aExpected: array of Integer; const aValue: TArray<NativeInt>);
     procedure CheckIntHeap(const aData: TArray<Integer>; aCount: Integer; aMinHeap: Boolean);
     procedure CheckSortedPrefix(const aData: TArray<Integer>; aCount: Integer;
@@ -26,6 +36,14 @@ type
   published
     procedure Concat;
     procedure Clone;
+    procedure CloneManaged2D;
+    procedure CloneManaged3D;
+    procedure FormatEmptyLists;
+{$ifdef FPC}
+    procedure CompatibilityPaths;
+    procedure CompatibilityUTF8Writer;
+    procedure CompatibilityStrings;
+{$endif}
     procedure CopyData;
     procedure CopySameArray;
     procedure CopyOutOfRange;
@@ -105,13 +123,31 @@ implementation
 uses
     SysUtils
   , Math
-  , IOUtils
   , Generics.Defaults
   , Generics.Collections
+  , Classes
+{$ifdef FPC}
+  , panda.Utils.fpc.IOUtils
+  , panda.Utils.Fpc.StrUtils
+{$endif}
   ;
 
 
 {$region 'TMergeSortTests'}
+
+type
+  TTestIntegerMatrix = TArray<TArray<Integer>>;
+  TTestStringMatrix = TArray<TArray<String>>;
+  TTestDoubleMatrix = TArray<TArray<Double>>;
+
+  TDescendingComparer<T> = class(TComparer<T>)
+    function Compare({$ifdef FPC}constref{$else}const{$endif} Left, Right: T): Integer; override;
+  end;
+
+function TDescendingComparer<T>.Compare({$ifdef FPC}constref{$else}const{$endif} Left, Right: T): Integer;
+begin
+  Result := TComparer<T>.Default.Compare(Right, Left);
+end;
 
 procedure TMergeSortTests.Sort8;
 var arr, res: TArray<Integer>;
@@ -184,6 +220,67 @@ end;
 
 {$region 'TDynArrUtilTests'}
 
+function TDynArrUtilTests.RoundCoordinate(const aX: Double): Integer;
+begin
+  Result := Round(aX);
+end;
+
+function TDynArrUtilTests.RoundCoordinates(const aX, aY: Double): Integer;
+begin
+  Result := Round(10 * aX + aY);
+end;
+
+function TDynArrUtilTests.IsEven(const aValue: Integer): Boolean;
+begin
+  Result := not Odd(aValue);
+end;
+
+function TDynArrUtilTests.AlwaysTrue(const aValue: Integer): Boolean;
+begin
+  Result := True;
+end;
+
+function TDynArrUtilTests.DoubleValue(const aValue: Integer): Integer;
+begin
+  Result := aValue * 2;
+end;
+
+function TDynArrUtilTests.IncrementValue(const aValue: Integer): Integer;
+begin
+  Result := aValue + 1;
+end;
+
+function TDynArrUtilTests.AddIndex(const aValue: Integer; const aIdx: Integer): Integer;
+begin
+  Result := aValue + aIdx;
+end;
+
+function TDynArrUtilTests.IntegerString(const aValue: Integer): String;
+begin
+  Result := IntToStr(aValue);
+end;
+
+function TDynArrUtilTests.AbsoluteKey(const aValue: Integer): Integer;
+begin
+  Result := Abs(aValue);
+end;
+
+function TDynArrUtilTests.WindowFirst(const aWin: TArray<Integer>): Integer;
+begin
+  Result := aWin[0];
+end;
+
+function TDynArrUtilTests.WindowSum(const aWin: TArray<Integer>): Integer;
+var I: Integer;
+begin
+  Result := 0;
+  I := 0;
+  while I < Length(aWin) do begin
+    Inc(Result, aWin[I]);
+    Inc(I);
+  end;
+end;
+
 procedure TDynArrUtilTests.CheckNInts(const aExpected: array of Integer; const aValue: TArray<NativeInt>);
 var I: Integer;
 begin
@@ -217,7 +314,7 @@ procedure TDynArrUtilTests.CheckSortedPrefix(const aData: TArray<Integer>; aCoun
 var tmp: TArray<Integer>;
 begin
   tmp := System.Copy(aData, 0, aCount);
-  TArray.Sort<Integer>(tmp);
+  {$ifdef FPC}TArrayHelper<Integer>.Sort{$else}TArray.Sort<Integer>{$endif}(tmp);
   CheckEquals(aExpected, tmp);
 end;
 
@@ -238,7 +335,7 @@ begin
 
   CheckEquals([5], res);
 
-  res := TDynAUt.Concat<Integer>([
+  res := TDynAUt.{$ifdef FPC}ConcatMany{$else}Concat{$endif}<Integer>([
     TArray<Integer>.Create(1, 2),
     nil,
     TArray<Integer>.Create(3),
@@ -270,12 +367,12 @@ begin
   CheckEquals('a', s[0]);
   CheckEquals('z', s2[0]);
 
-  a2 := TArray<TArray<Integer>>.Create(
+  a2 := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3, 4)
   );
 
-  b2 := TDynAUt.Clone<Integer>(a2);
+  b2 := TDynAUt.{$ifdef FPC}Clone2D{$else}Clone{$endif}<Integer>(a2);
   b2[0, 0] := 9;
 
   CheckEquals([1, 2], a2[0]);
@@ -285,7 +382,7 @@ begin
   SetLength(a3, 1, 1, 1);
   a3[0, 0, 0] := 5;
 
-  b3 := TDynAUt.Clone<Integer>(a3);
+  b3 := TDynAUt.{$ifdef FPC}Clone3D{$else}Clone{$endif}<Integer>(a3);
   b3[0, 0, 0] := 8;
 
   CheckEquals(5, a3[0, 0, 0]);
@@ -297,6 +394,115 @@ begin
 
   CheckEquals(0, Length(b));
 end;
+
+procedure TDynArrUtilTests.CloneManaged2D;
+var src, dst: TTestStringMatrix;
+begin
+  src := TTestStringMatrix.Create(TArray<String>.Create('one', 'two'), nil);
+
+  dst := TDynAUt.{$ifdef FPC}Clone2D{$else}Clone{$endif}<String>(src);
+  dst[0, 0] := 'changed';
+
+  CheckEquals('one', src[0, 0]);
+  CheckEquals('changed', dst[0, 0]);
+  CheckEquals('two', dst[0, 1]);
+  CheckEquals(0, Length(dst[1]));
+end;
+
+procedure TDynArrUtilTests.CloneManaged3D;
+var src, dst: TArray<TArray<TArray<String>>>;
+begin
+  SetLength(src, 1, 1, 2);
+  src[0, 0, 0] := 'one';
+  src[0, 0, 1] := 'two';
+
+  dst := TDynAUt.{$ifdef FPC}Clone3D{$else}Clone{$endif}<String>(src);
+  dst[0, 0, 0] := 'changed';
+  SetLength(dst[0], 2);
+
+  CheckEquals('one', src[0, 0, 0]);
+  CheckEquals('two', dst[0, 0, 1]);
+  CheckEquals(1, Length(src[0]));
+  CheckEquals(2, Length(dst[0]));
+end;
+
+procedure TDynArrUtilTests.FormatEmptyLists;
+var matrix: TTestDoubleMatrix;
+    values: TArray<Double>;
+begin
+  values := nil;
+  matrix := nil;
+
+  CheckEquals('{}', TDynAUt.ToMListString<Double>(values));
+
+  CheckEquals('{}', TDynAUt.{$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<Double>(matrix));
+
+  matrix := TTestDoubleMatrix.Create(nil, TArray<Double>.Create(1, 2));
+
+  CheckEquals('{{},{1,2}}', TDynAUt.{$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<Double>(matrix));
+end;
+
+{$ifdef FPC}
+procedure TDynArrUtilTests.CompatibilityPaths;
+begin
+  CheckEquals('C:\data\file.txt', TPath.Combine('C:\data', 'file.txt'));
+
+  CheckEquals('D:\file.txt', TPath.Combine('C:\data', 'D:\file.txt'));
+
+  CheckEquals('file.txt', TPath.Combine('', 'file.txt'));
+end;
+
+procedure TDynArrUtilTests.CompatibilityUTF8Writer;
+var id: TGUID;
+    path: String;
+    writer: TStreamWriter;
+    stream: TFileStream;
+    expected, actual: UTF8String;
+begin
+  CreateGUID(id);
+  path := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + GUIDToString(id) + '.txt';
+  expected := UTF8Encode('PaNDA ' + String(#$017E) + LineEnding);
+  try
+    writer := TStreamWriter.Create(path);
+    try
+      writer.WriteLine('PaNDA ' + String(#$017E));
+    finally
+      writer.Free;
+    end;
+
+    stream := TFileStream.Create(path, fmOpenRead);
+    try
+      SetLength(actual, stream.Size);
+      stream.ReadBuffer(actual[1], Length(actual));
+    finally
+      stream.Free;
+    end;
+
+    CheckEquals(Length(expected), Length(actual));
+    CheckEqualsMem(@expected[1], @actual[1], Length(expected));
+  finally
+    DeleteFile(path);
+  end;
+end;
+
+procedure TDynArrUtilTests.CompatibilityStrings;
+var text: String;
+    parts: TArray<String>;
+begin
+  text := 'abcdef';
+
+  CheckEquals('bcd', text.Substring(1, 3));
+
+  text := '/a/';
+  parts := text.Split(['/']);
+
+  CheckEquals(['', 'a', ''], parts);
+
+  text := '12000';
+
+  CheckEquals('12', text.TrimRight(['0']));
+end;
+{$endif}
 
 procedure TDynArrUtilTests.CopyData;
 var src, dst: TArray<Integer>;
@@ -410,12 +616,7 @@ begin
 
   data := TArray<Integer>.Create(1, 3, 2);
 
-  TDynAUt.MergeSort<Integer>(data, TComparer<Integer>.Construct(
-    function (const aL, aR: Integer): Integer
-    begin
-      Result := aR - aL;
-    end
-  ));
+  TDynAUt.MergeSort<Integer>(data, TDescendingComparer<Integer>.Create);
 
   CheckEquals([3, 2, 1], data);
 
@@ -471,7 +672,7 @@ procedure TDynArrUtilTests.Flatten;
 var flat: TArray<Integer>;
     sflat: TArray<String>;
 begin
-  flat := TDynAUt.Flatten<Integer>(TArray<TArray<Integer>>.Create(
+  flat := TDynAUt.Flatten<Integer>(TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3),
     TArray<Integer>.Create(4, 5, 6)
@@ -479,7 +680,7 @@ begin
 
   CheckEquals([1, 2, 3, 4, 5, 6], flat);
 
-  sflat := TDynAUt.Flatten<String>(TArray<TArray<String>>.Create(
+  sflat := TDynAUt.Flatten<String>(TTestStringMatrix.Create(
     TArray<String>.Create('a', 'b'),
     nil,
     TArray<String>.Create('c')
@@ -579,7 +780,7 @@ end;
 procedure TDynArrUtilTests.SwapRows;
 var rows: TArray<TArray<Integer>>;
 begin
-  rows := TArray<TArray<Integer>>.Create(
+  rows := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3),
     TArray<Integer>.Create(4, 5, 6)
@@ -597,40 +798,28 @@ var res: TArray<Integer>;
     res2: TArray<TArray<Integer>>;
 begin
   res := TDynAUt.Table<Integer>(
-    function (const aX: Double): Integer
-    begin
-      Result := Round(aX);
-    end,
+    RoundCoordinate,
     1, 4, 1
   );
 
   CheckEquals([1, 2, 3, 4], res);
 
   res := TDynAUt.Table<Integer>(
-    function (const aX: Double): Integer
-    begin
-      Result := Round(aX);
-    end,
+    RoundCoordinate,
     4, 1, -1
   );
 
   CheckEquals([4, 3, 2, 1], res);
 
   res := TDynAUt.Table<Integer>(
-    function (const aX: Double): Integer
-    begin
-      Result := Round(aX);
-    end,
+    RoundCoordinate,
     4, 1, 1
   );
 
   CheckEquals(0, Length(res));
 
   res2 := TDynAUt.Table<Integer>(
-    function (const aX, aY: Double): Integer
-    begin
-      Result := Round(10 * aX + aY);
-    end,
+    RoundCoordinates,
     0, 1, 1,
     0, 2, 1
   );
@@ -643,7 +832,7 @@ end;
 procedure TDynArrUtilTests.ElementsCount;
 var data: TArray<TArray<Integer>>;
 begin
-  data := TArray<TArray<Integer>>.Create(
+  data := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     nil,
     TArray<Integer>.Create(3)
@@ -659,7 +848,7 @@ var src: TArray<TArray<Integer>>;
     res2: TArray<TArray<Integer>>;
     res: TArray<Integer>;
 begin
-  src := TArray<TArray<Integer>>.Create(
+  src := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6),
     TArray<Integer>.Create(7, 8, 9)
@@ -688,13 +877,13 @@ begin
 
   CheckEquals([30, 10, 20], res);
 
-  rows := TArray<TArray<Integer>>.Create(
+  rows := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3, 4),
     TArray<Integer>.Create(5, 6)
   );
 
-  rows := TDynAUt.Permute<Integer>(rows, [2, 0, 1]);
+  rows := TDynAUt.{$ifdef FPC}Permute2D{$else}Permute{$endif}<Integer>(rows, [2, 0, 1]);
 
   CheckEquals([5, 6], rows[0]);
   CheckEquals([1, 2], rows[1]);
@@ -1063,20 +1252,14 @@ begin
 
   res := TDynAUt.Select<Integer>(
     data,
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   );
 
   CheckEquals([2, 4], res);
 
   res := TDynAUt.Select<Integer>(
     TArray<Integer>.Create(1, 3, 5),
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   );
 
   CheckEquals(0, Length(res));
@@ -1087,20 +1270,14 @@ var pos: TArray<NativeInt>;
 begin
   pos := TDynAUt.Position<Integer>(
     TArray<Integer>.Create(1, 2, 3, 4, 5),
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   );
 
   CheckNInts([1, 3], pos);
 
   pos := TDynAUt.Position<Integer>(
     TArray<Integer>.Create(1, 3),
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   );
 
   CheckEquals(0, Length(pos));
@@ -1119,16 +1296,13 @@ end;
 
 procedure TDynArrUtilTests.SortPerm;
 var perm: TArray<NativeInt>;
-    cmp: TComparison<Integer>;
+    cmp: IComparer<Integer>;
 begin
   perm := TDynAUt.SortPerm<Integer>(TArray<Integer>.Create(3, 1, 2, 1));
 
   CheckNInts([1, 3, 2, 0], perm);
 
-  cmp := function (const aL, aR: Integer): Integer
-  begin
-    Result := aR - aL;
-  end;
+  cmp := TDescendingComparer<Integer>.Create;
 
   perm := TDynAUt.SortPerm<Integer>(TArray<Integer>.Create(3, 1, 2), cmp);
 
@@ -1162,17 +1336,7 @@ begin
 
   vals := TDynAUt.MakeIndexedValues<Single>([1, 3, 5], [1.0, 2.0, 3.0]);
 
-  TDynAUt.SortIndexedValues<Single>(vals, TComparer<Single>.Construct(
-    function (const aL, aR: Single): Integer
-    begin
-      if aL < aR then
-        Result := 1
-      else if aL > aR then
-        Result := -1
-      else
-        Result := 0;
-    end
-  ));
+  TDynAUt.SortIndexedValues<Single>(vals, TDescendingComparer<Single>.Create);
 
   CheckEquals(5, vals[0].Idx);
   CheckEquals(3, vals[1].Idx);
@@ -1227,22 +1391,10 @@ var src, res: TArray<Integer>;
     toStr: TFnc<Integer, String>;
 begin
   src := TArray<Integer>.Create(1, 2, 3);
-  dbl := function (const aValue: Integer): Integer
-  begin
-    Result := aValue * 2;
-  end;
-  inc1 := function (const aValue: Integer): Integer
-  begin
-    Result := aValue + 1;
-  end;
-  addIdx := function (const aValue: Integer; const aIdx: Integer): Integer
-  begin
-    Result := aValue + aIdx;
-  end;
-  toStr := function (const aValue: Integer): String
-  begin
-    Result := IntToStr(aValue);
-  end;
+  dbl := DoubleValue;
+  inc1 := IncrementValue;
+  addIdx := AddIndex;
+  toStr := IntegerString;
 
   res := TDynAUt.Map<Integer, Integer>(src, dbl);
 
@@ -1256,7 +1408,7 @@ begin
 
   CheckEquals([1, 3, 5], res);
 
-  src2 := TArray<TArray<Integer>>.Create(
+  src2 := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3, 4)
   );
@@ -1402,18 +1554,12 @@ begin
 
   CheckEquals(2, TDynAUt.FindFirstPos<Integer>(
     data,
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   ));
 
   CheckEquals(-1, TDynAUt.FindFirstPos<Integer>(
     TArray<Integer>.Create(1, 3),
-    function (const aValue: Integer): Boolean
-    begin
-      Result := not Odd(aValue);
-    end
+    IsEven
   ));
 
   CheckEquals(2, TDynAUt.FindFirstPos<Integer>(data, 4));
@@ -1427,20 +1573,14 @@ var idxs: TArray<Integer>;
     even: TPredicateFunc<Integer>;
     always: TPredicateFunc<Integer>;
 begin
-  even := function (const aValue: Integer): Boolean
-  begin
-    Result := not Odd(aValue);
-  end;
-  always := function (const aValue: Integer): Boolean
-  begin
-    Result := True;
-  end;
+  even := IsEven;
+  always := AlwaysTrue;
 
   idxs := TDynAUt.Where<Integer>(TArray<Integer>.Create(1, 2, 3, 4, 5), even);
 
   CheckEquals([1, 3], idxs);
 
-  data := TArray<TArray<Integer>>.Create(
+  data := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5),
     TArray<Integer>.Create(6, 7, 8, 9)
@@ -1482,10 +1622,7 @@ var groups: TArray<TArray<Integer>>;
     data: TArray<Integer>;
     absKey: TFnc<Integer, Integer>;
 begin
-  absKey := function (const aValue: Integer): Integer
-  begin
-    Result := Abs(aValue);
-  end;
+  absKey := AbsoluteKey;
 
   data := TArray<Integer>.Create(1, 3, 2, 1, 2);
 
@@ -1547,14 +1684,7 @@ var res: TArray<Integer>;
 begin
   res := TDynAUt.MovingMap<Integer, Integer>(
     TArray<Integer>.Create(1, 2, 3, 4),
-    function (const aWin: TArray<Integer>): Integer
-    var I, s: Integer;
-    begin
-      s := 0;
-      for I := 0 to High(aWin) do
-        s := s + aWin[I];
-      Result := s;
-    end,
+    WindowSum,
     2
   );
 
@@ -1562,14 +1692,7 @@ begin
 
   res := TDynAUt.MovingMap<Integer, Integer>(
     TArray<Integer>.Create(1, 2, 3, 4),
-    function (const aWin: TArray<Integer>): Integer
-    var I, s: Integer;
-    begin
-      s := 0;
-      for I := 0 to High(aWin) do
-        s := s + aWin[I];
-      Result := s;
-    end,
+    WindowSum,
     4
   );
 
@@ -1582,10 +1705,7 @@ begin
 
   TDynAUt.MovingMap<Integer, Integer>(
     TArray<Integer>.Create(1, 2, 3),
-    function (const aWin: TArray<Integer>): Integer
-    begin
-      Result := aWin[0];
-    end,
+    WindowFirst,
     5
   );
 end;
@@ -1598,12 +1718,12 @@ begin
 
   CheckEquals('{1.5, 2.25}', s);
 
-  m := TArray<TArray<Double>>.Create(
+  m := TTestDoubleMatrix.Create(
     TArray<Double>.Create(1.5, 2.25),
     TArray<Double>.Create(3.5, 4.5)
   );
 
-  s := TDynAUt.ToMListString<Double>(m);
+  s := TDynAUt.{$ifdef FPC}ToMListString2D{$else}ToMListString{$endif}<Double>(m);
 
   CheckEquals('{{1.5,2.25},{3.5,4.5}}', s);
 end;
@@ -1666,7 +1786,7 @@ end;
 procedure TDynArrUtilTests.ItemCount;
 var data: TArray<TArray<Integer>>;
 begin
-  data := TArray<TArray<Integer>>.Create(
+  data := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     nil,
     TArray<Integer>.Create(3)
@@ -1679,7 +1799,7 @@ end;
 procedure TDynArrUtilTests.MaxLength;
 var data: TArray<TArray<Integer>>;
 begin
-  data := TArray<TArray<Integer>>.Create(
+  data := TTestIntegerMatrix.Create(
     nil,
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(1, 2)
@@ -1736,12 +1856,16 @@ begin
   CheckEquals(['ABC', 'X'], TDynAUt.ToUpper(['AbC', 'x']));
 
   CheckEquals(['abc', 'x'], TDynAUt.ToLower(['AbC', 'X']));
+
+  CheckEquals([String(#$017D)], TDynAUt.ToUpper([String(#$017E)]));
+
+  CheckEquals([String(#$017E)], TDynAUt.ToLower([String(#$017D)]));
 end;
 
 procedure TDynArrUtilTests.MatrixShape;
 var a: TArray<TArray<Integer>>;
 begin
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3, 4)
   );
@@ -1749,7 +1873,7 @@ begin
   CheckTrue(TDynAUt.MatrixQ<Integer>(a));
   CheckTrue(TDynAUt.SquareMatrixQ<Integer>(a));
 
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6)
   );
@@ -1757,7 +1881,7 @@ begin
   CheckTrue(TDynAUt.MatrixQ<Integer>(a));
   CheckFalse(TDynAUt.SquareMatrixQ<Integer>(a));
 
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3)
   );
@@ -1774,7 +1898,7 @@ end;
 procedure TDynArrUtilTests.Triangularize;
 var a, low, up: TArray<TArray<Integer>>;
 begin
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6),
     TArray<Integer>.Create(7, 8, 9)
@@ -1808,7 +1932,7 @@ end;
 procedure TDynArrUtilTests.SetDiagonal;
 var a: TArray<TArray<Integer>>;
 begin
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6),
     TArray<Integer>.Create(7, 8, 9)
@@ -1820,7 +1944,7 @@ begin
   CheckEquals([4, 0, 6], a[1]);
   CheckEquals([7, 8, 0], a[2]);
 
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6),
     TArray<Integer>.Create(7, 8, 9)
@@ -1836,7 +1960,7 @@ end;
 procedure TDynArrUtilTests.Transpose;
 var a, t: TArray<TArray<Integer>>;
 begin
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2, 3),
     TArray<Integer>.Create(4, 5, 6)
   );
@@ -1852,11 +1976,11 @@ end;
 procedure TDynArrUtilTests.Augment;
 var a, b, c: TArray<TArray<Integer>>;
 begin
-  a := TArray<TArray<Integer>>.Create(
+  a := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(1, 2),
     TArray<Integer>.Create(3, 4)
   );
-  b := TArray<TArray<Integer>>.Create(
+  b := TTestIntegerMatrix.Create(
     TArray<Integer>.Create(5),
     TArray<Integer>.Create(6)
   );

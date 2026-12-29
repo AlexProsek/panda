@@ -99,7 +99,7 @@ implementation
 uses
     panda.Arrays
   , panda.cvArithmetic
-  , System.Math
+  , Math
   ;
 
 {$POINTERMATH ON}

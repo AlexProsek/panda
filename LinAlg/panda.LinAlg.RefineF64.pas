@@ -238,8 +238,8 @@ type
 implementation
 
 uses
-    System.SysUtils
-  , System.Math
+    SysUtils
+  , Math
   , panda.Arrays
   , panda.ArrCmp
   , panda.cvMath

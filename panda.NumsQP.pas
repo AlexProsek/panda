@@ -3,8 +3,8 @@ unit panda.NumsQP;
 interface
 
 uses
-    System.Math
-  , System.SysUtils
+    Math
+  , SysUtils
   , panda.Nums
   , panda.NumsLowLvl
   ;

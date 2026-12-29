@@ -3,11 +3,11 @@ unit panda.Filters.Tests.FilterKernels;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   ;
 
 type
-  TFilterKernelTests = class(TTestCase)
+  TFilterKernelTests = class(TNDATestCase)
   published
     procedure BesselRadiusOne;
     procedure BesselRadiusTwo;

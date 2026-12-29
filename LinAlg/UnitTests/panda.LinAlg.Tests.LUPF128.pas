@@ -4,7 +4,7 @@ interface
 
 uses
     panda.LinAlg.Base
-  , TestFramework
+  , panda.Tests.NDATestCase
   , panda.NumsQP
   , panda.Intfs
   , panda.Arrays
@@ -17,7 +17,7 @@ type
   TQPVector = TArray<TReal128>;
   TQPMatrix = TArray<TQPVector>;
 
-  TLUPDecompositionF128Tests = class(TTestCase)
+  TLUPDecompositionF128Tests = class(TNDATestCase)
   protected
     solver: TLUPDecompositionF128;
     function Matrix: TQPMatrix;

@@ -10,7 +10,7 @@ uses
   , panda.Filters.TVFilter
   , panda.Filters.BoxFilter
   , panda.Filters.GuidedFilter
-  , System.SysUtils
+  , SysUtils
   ;
 
 const

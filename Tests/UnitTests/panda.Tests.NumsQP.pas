@@ -3,8 +3,7 @@ unit panda.Tests.NumsQP;
 interface
 
 uses
-    TestFramework
-  , System.SysUtils
+    SysUtils
   , panda.NumsQP
   , panda.NumsLowLvl
   , panda.Tests.NDATestCase
@@ -566,7 +565,7 @@ begin
   a := $100000000;
   b := $1;
   c := a - b;
-  CheckEquals($ffffffff, c.Lo);
+  CheckEquals(UInt64($ffffffff), c.Lo);
   CheckEquals(0, c.Hi);
 
   a := $1000000000;
@@ -582,7 +581,7 @@ begin
   a.Init(0, $100000000);
   c := a - b;
   CheckEquals(High(UInt64), c.Lo);
-  CheckEquals($ffffffff, c.Hi);
+  CheckEquals(UInt64($ffffffff), c.Hi);
 
   a.Init(0, $1000000000);
   c := a - b;
@@ -642,7 +641,7 @@ begin
   CheckEquals(0, c.Hi);
 
   a := $1111111111111111;
-  b := $9999999999999999;
+  b := UInt64($9999999999999999);
   c := a * b;
 
   CheckEquals($8f5c28f5c28f5c29, c.Lo);
@@ -713,7 +712,7 @@ begin
   a := $2222222222;
   b := $11;
   c := a div b;
-  CheckEquals($2222222222 div $11, UInt64(c));
+  CheckEquals($2222222222 div $11, c.Lo);
 
   a.Init($2222222222222222, $2222222222);
   b := $11;
@@ -837,13 +836,13 @@ begin
   a := 4;
   b := 12;
   c := a + b;
-  i := Int64(c);
+  i := Int64(c.Lo);
   CheckEquals(16, i);
 
   a := $ffffffff;
   b := $1;
   c := a + b;
-  i := Int64(c);
+  i := Int64(c.Lo);
   CheckEquals($100000000, i);
 
   a.Init(High(UInt64), 0);
@@ -863,12 +862,12 @@ begin
   a := 12;
   b := 4;
   c := a - b;
-  CheckEquals(8, Int64(c));
+  CheckEquals(8, Int64(c.Lo));
 
   a := $100000000;
   b := $1;
   c := a - b;
-  CheckEquals($ffffffff, c.Lo);
+  CheckEquals(UInt64($ffffffff), c.Lo);
   CheckEquals(0, c.Hi);
 
   a := $1000000000;
@@ -884,7 +883,7 @@ begin
   a.Init(0, $100000000);
   c := a - b;
   CheckEquals(High(UInt64), c.Lo);
-  CheckEquals($ffffffff, c.Hi);
+  CheckEquals(UInt64($ffffffff), c.Hi);
 
   a.Init(0, $1000000000);
   c := a - b;
@@ -898,7 +897,7 @@ begin
   a := $11111111;
   b := $99999999;
   c := a * b;
-  CheckEquals($A3D70A3C28F5C29, Int64(c));
+  CheckEquals($A3D70A3C28F5C29, Int64(c.Lo));
   CheckEquals(0, c.Hi);
 
   a := $1111111111111111;
@@ -915,7 +914,7 @@ begin
   a := $2222222222;
   b := $11;
   c := a div b;
-  CheckEquals($2222222222 div $11, UInt64(c));
+  CheckEquals($2222222222 div $11, c.Lo);
 
   a.Init($2222222222222222, $2222222222);
   b := $11;

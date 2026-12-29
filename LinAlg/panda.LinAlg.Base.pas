@@ -242,7 +242,7 @@ implementation
 
 uses
     panda.Arrays
-  , System.SysUtils
+  , SysUtils
   ;
 
 {$POINTERMATH ON}

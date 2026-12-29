@@ -12,8 +12,8 @@ uses
   , panda.IntFactor
   , panda.cvArithmetic
   , panda.DynArrayUtils
-  , System.Math
-  , System.SysUtils
+  , Math
+  , SysUtils
   ;
 
 {$I AsmDefs.inc}
@@ -800,7 +800,7 @@ asm
   movq [r9], xmm0
   movq xmm1, [rcx + rdx]
   movq [r9 + 8], xmm1
-  lea rcx, rcx + 2*rdx
+  lea rcx, [rcx + 2*rdx]
   add r9, 16
   dec r8
   jnz @L
@@ -921,7 +921,7 @@ asm
   mov rdi, rdx            // RDI <- @aDst
   mov rax, [rcx + 16]     // RAX <- N
   shr rax, 1              // RAX <- N/2
-  mul rax, [rdx + 8]      // RAX <- N/2 * aDst.Stride
+  imul rax, [rdx + 8]     // RAX <- N/2 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -932,13 +932,13 @@ asm
   mov rcx, [rcx + 16]     // RCX <- N := aSrc.Length
   shr rcx, 1              // RCX <- N4 := N/2
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N2 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N2 * aDst.Stride
 @L:
   movq xmm0, [rsi]
   movq [rdi], xmm0
   movq xmm1, [rsi + rax]
   movq [r8], xmm1
-  lea rsi, rsi + 2*rax
+  lea rsi, [rsi + 2*rax]
   add rdi, rdx
   add r8, rdx
   dec rcx
@@ -982,7 +982,7 @@ asm
   mov rdi, rdx            // RDI <- @aDst
   mov rax, [rcx + 16]     // RAX <- N
   shr rax, 1              // RAX <- N/2
-  mul rax, [rdx + 8]      // RAX <- N/2 * aDst.Stride
+  imul rax, [rdx + 8]     // RAX <- N/2 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -993,13 +993,13 @@ asm
   mov rcx, [rcx + 16]     // RCX <- N := aSrc.Length
   shr rcx, 1              // RCX <- N4 := N/2
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N2 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N2 * aDst.Stride
 @L:
   movupd xmm0, [rsi]
   movupd [rdi], xmm0
   movupd xmm1, [rsi + rax]
   movupd [r8], xmm1
-  lea rsi, rsi + 2*rax
+  lea rsi, [rsi + 2*rax]
   add rdi, rdx
   add r8, rdx
   dec rcx
@@ -1046,7 +1046,7 @@ asm
   mov rbx, 3
   div rbx                 // RAX <- N/3
   mov r10, rax            // R10 <- N/3
-  mul rax, [rdi + 8]      // RAX <- N/3 * aDst.Stride
+  imul rax, [rdi + 8]     // RAX <- N/3 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -1056,17 +1056,17 @@ asm
   mov rdx, [rdx + 8]      // RDX <- aDst.Stride
   mov rcx, r10            // RCX <- N3 := N/3
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N3 * aDst.Stride
-  lea r9, r8 + rbx        // R9  <- aDst.Data + 2* N3 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N3 * aDst.Stride
+  lea r9, [r8 + rbx]      // R9  <- aDst.Data + 2* N3 * aDst.Stride
 @L:
-  lea r11, rsi + 2*rax
+  lea r11, [rsi + 2*rax]
   movq xmm0, [rsi]
   movq [rdi], xmm0
   movq xmm1, [rsi + rax]
   movq [r8], xmm1
   movq xmm2, [rsi + 2*rax]
   movq [r9], xmm2
-  lea rsi, rsi + 2*rax
+  lea rsi, [rsi + 2*rax]
   add rsi, rax
   add rdi, rdx
   add r8, rdx
@@ -1120,7 +1120,7 @@ asm
   mov rbx, 3
   div rbx                 // RAX <- N/3
   mov r10, rax            // R10 <- N/3
-  mul rax, [rdi + 8]      // RAX <- N/3 * aDst.Stride
+  imul rax, [rdi + 8]     // RAX <- N/3 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -1131,8 +1131,8 @@ asm
   mov rcx, [rcx + 16]     // RCX <- N := aSrc.Length
   mov rcx, r10            // RCX <- N3 := N/3
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N3 * aDst.Stride
-  lea r9, r8 + rbx        // R9  <- aDst.Data + 2* N3 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N3 * aDst.Stride
+  lea r9, [r8 + rbx]      // R9  <- aDst.Data + 2* N3 * aDst.Stride
 @L:
   movupd xmm0, [rsi]
   movupd [rdi], xmm0
@@ -1140,7 +1140,7 @@ asm
   movupd [r8], xmm1
   movupd xmm2, [rsi + 2*rax]
   movupd [r9], xmm2
-  lea rsi, rsi + 2*rax
+  lea rsi, [rsi + 2*rax]
   add rsi, rax
   add rdi, rdx
   add r8, rdx
@@ -1192,7 +1192,7 @@ asm
   mov rdi, rdx            // RDI <- @aDst
   mov rax, [rcx + 16]     // RAX <- N
   shr rax, 2              // RAX <- N/4
-  mul rax, [rdx + 8]      // RAX <- N/4 * aDst.Stride
+  imul rax, [rdx + 8]     // RAX <- N/4 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -1203,11 +1203,11 @@ asm
   mov rcx, [rcx + 16]     // RCX <- N := aSrc.Length
   shr rcx, 2              // RCX <- N4 := N/4
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N4 * aDst.Stride
-  lea r9, r8 + rbx        // R9  <- aDst.Data + 2* N4 * aDst.Stride
-  lea r10, r9 + rbx       // R10 <- aDst.Data + 3* N4 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N4 * aDst.Stride
+  lea r9, [r8 + rbx]      // R9  <- aDst.Data + 2* N4 * aDst.Stride
+  lea r10, [r9 + rbx]     // R10 <- aDst.Data + 3* N4 * aDst.Stride
 @L:
-  lea r11, rsi + 2*rax
+  lea r11, [rsi + 2*rax]
   movq xmm0, [rsi]
   movq [rdi], xmm0
   movq xmm1, [rsi + rax]
@@ -1216,7 +1216,7 @@ asm
   movq [r9], xmm2
   movq xmm3, [r11 + rax]
   movq [r10], xmm3
-  lea rsi, rsi + 4*rax
+  lea rsi, [rsi + 4*rax]
   add rdi, rdx
   add r8, rdx
   add r9, rdx
@@ -1271,7 +1271,7 @@ asm
   mov rdi, rdx            // RDI <- @aDst
   mov rax, [rcx + 16]     // RAX <- N
   shr rax, 2              // RAX <- N/4
-  mul rax, [rdx + 8]      // RAX <- N/4 * aDst.Stride
+  imul rax, [rdx + 8]      // RAX <- N/4 * aDst.Stride
   mov rbx, rax
   mov rdx, rdi            // RDX <- @aDst
 
@@ -1282,11 +1282,11 @@ asm
   mov rcx, [rcx + 16]     // RCX <- N := aSrc.Length
   shr rcx, 2              // RCX <- N4 := N/4
 
-  lea r8, rdi + rbx       // R8  <- aDst.Data + N4 * aDst.Stride
-  lea r9, r8 + rbx        // R9  <- aDst.Data + 2* N4 * aDst.Stride
-  lea r10, r9 + rbx       // R10 <- aDst.Data + 3* N4 * aDst.Stride
+  lea r8, [rdi + rbx]     // R8  <- aDst.Data + N4 * aDst.Stride
+  lea r9, [r8 + rbx]      // R9  <- aDst.Data + 2* N4 * aDst.Stride
+  lea r10, [r9 + rbx]     // R10 <- aDst.Data + 3* N4 * aDst.Stride
 @L:
-  lea r11, rsi + 2*rax
+  lea r11, [rsi + 2*rax]
   movupd xmm0, [rsi]
   movupd [rdi], xmm0
   movupd xmm1, [rsi + rax]
@@ -1295,7 +1295,7 @@ asm
   movupd [r9], xmm2
   movupd xmm3, [r11 + rax]
   movupd [r10], xmm3
-  lea rsi, rsi + 4*rax
+  lea rsi, [rsi + 4*rax]
   add rdi, rdx
   add r8, rdx
   add r9, rdx
@@ -1344,17 +1344,20 @@ procedure _perm(const aIdxs: TArray<TIdxPair>; const aData: TVecC64);
 // RCX <- @aIdxs, RDX <- @aData
 asm
   mov rax, rcx        // RAX <- @fIdxs[0]
-  mov rdx, [rdx]       // RDX <- @aData[0]
+  mov rdx, [rdx]      // RDX <- @aData[0]
   test rax, rax
   jz @end
-  mov rcx, [rax - 8]   // RCX <- Length(fIdxs)
+  mov rcx, [rax - 8]  // RCX <- Length(fIdxs)
+{$ifdef FPC}
+  inc rcx             // FPC stores High(array) in the dynamic-array header.
+{$endif}
   xor r8, r8
   xor r9, r9
 @L:
   mov r8d, [rax]
   mov r9d, [rax + 4]
-  lea r10, rdx + 8*r8
-  lea r11, rdx + 8*r9
+  lea r10, [rdx + 8*r8]
+  lea r11, [rdx + 8*r9]
   movq xmm0, [r10]
   movq xmm1, [r11]
   movq [r10], xmm1
@@ -1418,6 +1421,9 @@ asm
   test rax, rax
   jz @end
   mov rcx, [rax - 8]    // RCX <- Length(fIdxs)
+{$ifdef FPC}
+  inc rcx             // FPC stores High(array), rather than Length(array).
+{$endif}
   xor r8, r8
   xor r9, r9
 @L:
@@ -1425,8 +1431,8 @@ asm
   mov r9d, [rax + 4]
   shl r8, 4
   shl r9, 4
-  lea r10, rdx + r8
-  lea r11, rdx + r9
+  lea r10, [rdx + r8]
+  lea r11, [rdx + r9]
   movupd xmm0, [r10]
   movupd xmm1, [r11]
   movupd [r10], xmm1
@@ -1523,7 +1529,7 @@ asm
   shr r11, 1            // R11 <- N/2
   mov r8, [rdx + 8]     // R8 <- w.Stride
   mov rcx, [rcx]        // RCX <- @data[0]
-  lea rdx, rcx + 8*r11  // RDX <- @data[N/2]
+  lea rdx, [rcx + 8*r11]  // RDX <- @data[N/2]
 @L:
   movq xmm1, [rax]          // xmm1 <- (wr, wi)
   pshufd xmm1, xmm1, $14    // xmm1 <- (wr, wi, wi, wr)
@@ -1885,8 +1891,8 @@ asm
   mov rcx, [rdx + 16]   // RCX <- N/3
   mov rax, rcx
   shl rax, 3            // RAX <- (N/3)*Sizeof(TCmplx64)
-  lea r9, r8 + rax      // R9 <- @data[N/3]
-  lea r10, r8 + 2*rax   // R10 <- @data[2N/3]
+  lea r9, [r8 + rax]    // R9 <- @data[N/3]
+  lea r10, [r8 + 2*rax] // R10 <- @data[2N/3]
   mov rax, [rdx + 8]    // RAX <- w.stride
   mov rdx, [rdx]        // RDX <- @w[0]
   xor rbx, rbx          // RBX <- k*w.stride
@@ -1979,7 +1985,7 @@ begin
   __fftcomb3(data, w, c3s)
 end;
 
-procedure _ifftcomb3(const data, w: TVecC64); overload
+procedure _ifftcomb3(const data, w: TVecC64); overload;
 begin
   __fftcomb3(data, w, c3si);
 end;
@@ -2000,8 +2006,8 @@ asm
   mov rcx, [rdx + 16]     // RCX <- N/3
   mov rax, rcx
   shl rax, 4
-  lea r9, r8 + rax        // R9 <- @data[N/3]
-  lea r10, r8 + 2*rax     // R10 <- @data[2N/3]
+  lea r9, [r8 + rax]      // R9 <- @data[N/3]
+  lea r10, [r8 + 2*rax]   // R10 <- @data[2N/3]
   mov rax, [rdx + 8]      // RAX <- w.stride
   mov rdx, [rdx]          // RDX <- @w[0]
   xor rbx, rbx            // RBX <- k*w.stride
@@ -2115,7 +2121,11 @@ asm
 
   movhlps xmm2, xmm1        // xmm2 <- t3
   pshufd xmm2, xmm2, $11    // xmm2 <- (t3.im, t3.re, t3.im, t3.re)
+{$ifdef FPC}
+  movupd xmm3, [rip + cImSgnMaskF32]
+{$else}
   movupd xmm3, cImSgnMaskF32
+{$endif}
   xorps xmm2, xmm3          // xmm2 <- (t3, t3) := (t3.im, -t3.re, t3.im, -t3.re)
   movhlps xmm2, xmm0        // xmm2 <- (t2, t3)
   movlhps xmm0, xmm1        // xmm1 <- (t0, t1)
@@ -2168,7 +2178,11 @@ asm
 
   movhlps xmm2, xmm1        // xmm2 <- t3
   pshufd xmm2, xmm2, $11    // xmm2 <- (t3.im, t3.re, t3.im, t3.re)
+{$ifdef FPC}
+  movupd xmm3, [rip + cImSgnMaskF32]
+{$else}
   movupd xmm3, cImSgnMaskF32
+{$endif}
   xorps xmm2, xmm3          // xmm2 <- (t3, t3) := (t3.im, -t3.re, t3.im, -t3.re)
   movhlps xmm2, xmm0        // xmm2 <- (t2, t3)
   movlhps xmm0, xmm1        // xmm1 <- (t0, t1)
@@ -2179,10 +2193,10 @@ asm
 
   movq [rax], xmm0          // data[0] <- t0 + t2
   movhlps xmm0, xmm0
-  movq [rax + 8], xmm0     // data[3] <- t1 + t3
+  movq [rax + 8], xmm0      // data[3] <- t1 + t3
   movq [rax + 16], xmm1     // data[2] <- t0 - t2
   movhlps xmm1, xmm1
-  movq [rax + 24], xmm1      // data[1] <- t1 - t3
+  movq [rax + 24], xmm1     // data[1] <- t1 - t3
 end;
 {$else}
 var x0, x1, x2, x3: TCmplx64;
@@ -2232,7 +2246,11 @@ asm
   movupd [rax + 32], xmm2   // data[2] := t0 - t2
 
   pshufd xmm5, xmm5, $4e    // xmm5 <- (t3.im, t3.re)
+{$ifdef FPC}
+  movupd xmm0, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm0, cImSgnMaskF64
+{$endif}
   xorpd xmm5, xmm0          // xmm5 <- t3 := (t3.im, -t3.re)
 
   movapd xmm0, xmm4         // xmm0 <- t1
@@ -2289,7 +2307,11 @@ asm
   movupd [rax + 32], xmm2   // data[2] := t0 - t2
 
   pshufd xmm5, xmm5, $4e    // xmm5 <- (t3.im, t3.re)
+{$ifdef FPC}
+  movupd xmm0, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm0, cImSgnMaskF64
+{$endif}
   xorpd xmm5, xmm0          // xmm5 <- t3 := (t3.im, -t3.re)
 
   movapd xmm0, xmm4         // xmm0 <- t1
@@ -2335,14 +2357,18 @@ asm
   mov rax, [rcx + 16]
   shl rax, 1          // RAX <- N/4 * SizeOf(TCmplx64)
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/4]
-  lea r10, r9 + rax   // R10 <- @data[2N/4]
-  lea r11, r10 + rax  // R11 <- @data[3N/4]
+  lea r9, [r8 + rax]  // R9  <- @data[N/4]
+  lea r10, [r9 + rax] // R10 <- @data[2N/4]
+  lea r11, [r10 + rax]// R11 <- @data[3N/4]
   shr rax, 3          // RAX <- N/4
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
   xor rbx, rbx        // RBX <- k*w.stride
+{$ifdef FPC}
+  movdqu xmm7, [rip + cImSgnMaskF32]
+{$else}
   movdqu xmm7, cImSgnMaskF32
+{$endif}
 @L:
   movq xmm0, [r8]           // xmm0 <- fft0[k]
 
@@ -2364,7 +2390,7 @@ asm
   addsubps xmm3, xmm4
   movq xmm2, xmm3           // xmm2 <- w2*fft2[k]
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movq xmm5, [rdx + rsi]    // xmm5 <- w3 := w[k]^3 = w[3*k]
   pshufd xmm5, xmm5, $14    // xmm5 <- (w3r, w3i, w3i, w3r)
   movq xmm6, [r11]          // xmm6 <- (ar, ai) := (fft3[k].re, fft3[k].im)
@@ -2460,14 +2486,18 @@ asm
   mov rax, [rcx + 16]
   shl rax, 1          // RAX <- N/4 * SizeOf(TCmplx64)
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/4]
-  lea r10, r9 + rax   // R10 <- @data[2N/4]
-  lea r11, r10 + rax  // R11 <- @data[3N/4]
+  lea r9, [r8 + rax]    // R9  <- @data[N/4]
+  lea r10, [r9 + rax]   // R10 <- @data[2N/4]
+  lea r11, [r10 + rax]  // R11 <- @data[3N/4]
   shr rax, 3          // RAX <- N/4
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
   xor rbx, rbx        // RBX <- k*w.stride
+{$ifdef FPC}
+  movdqu xmm7, [rip + cImSgnMaskF32]
+{$else}
   movdqu xmm7, cImSgnMaskF32
+{$endif}
 @L:
   movq xmm0, [r8]           // xmm0 <- fft0[k]
 
@@ -2489,7 +2519,7 @@ asm
   addsubps xmm3, xmm4
   movq xmm2, xmm3           // xmm2 <- w2*fft2[k]
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movq xmm5, [rdx + rsi]    // xmm5 <- w3 := w[k]^3 = w[3*k]
   pshufd xmm5, xmm5, $14    // xmm5 <- (w3r, w3i, w3i, w3r)
   movq xmm6, [r11]          // xmm6 <- (ar, ai) := (fft3[k].re, fft3[k].im)
@@ -2584,14 +2614,18 @@ asm
   mov rax, [rcx + 16]
   shl rax, 2
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/4]
-  lea r10, r9 + rax   // R10 <- @data[2N/4]
-  lea r11, r10 + rax  // R11 <- @data[3N/4]
+  lea r9, [r8 + rax]  // R9  <- @data[N/4]
+  lea r10, [r9 + rax] // R10 <- @data[2N/4]
+  lea r11, [r10 + rax]// R11 <- @data[3N/4]
   shr rax, 4          // RAX <- N/4
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
   xor rbx, rbx        // RBX <- k*w.stride
+{$ifdef FPC}
+  movdqu xmm6, [rip + cImSgnMaskF64]
+{$else}
   movdqu xmm6, cImSgnMaskF64
+{$endif}
 @L:
   movupd xmm0, [rdx + rbx]  // xmm0 <- w1
   movddup xmm1, [r9]        // xmm1 <- (ar, ar) := (fft1[k].re, fft1[k].re)
@@ -2610,7 +2644,7 @@ asm
   addsubpd xmm3, xmm4
   movapd xmm2, xmm3         // xmm2 <- fft2[k]*w2
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movupd xmm0, [rdx + rsi]  // xmm2 <- w3 := w[k]^3 = w[3*k]
   movddup xmm3, [r11]       // xmm3 <- (ar, ar) := (fft3[k].re, fft3[k].re)
   movddup xmm4, [r11 + 8]   // xmm4 <- (ai, ai) := (fft3[k].im, fft3[k].im)
@@ -2706,14 +2740,18 @@ asm
   mov rax, [rcx + 16]
   shl rax, 2
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/4]
-  lea r10, r9 + rax   // R10 <- @data[2N/4]
-  lea r11, r10 + rax  // R11 <- @data[3N/4]
+  lea r9, [r8 + rax]  // R9  <- @data[N/4]
+  lea r10, [r9 + rax] // R10 <- @data[2N/4]
+  lea r11, [r10 + rax]// R11 <- @data[3N/4]
   shr rax, 4          // RAX <- N/4
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
   xor rbx, rbx        // RBX <- k*w.stride
+{$ifdef FPC}
+  movdqu xmm6, [rip + cImSgnMaskF64]
+{$else}
   movdqu xmm6, cImSgnMaskF64
+{$endif}
 @L:
   movupd xmm0, [rdx + rbx]  // xmm0 <- w1
   movddup xmm1, [r9]        // xmm1 <- (ar, ar) := (fft1[k].re, fft1[k].re)
@@ -2732,7 +2770,7 @@ asm
   addsubpd xmm3, xmm4
   movapd xmm2, xmm3         // xmm2 <- fft2[k]*w2
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movupd xmm0, [rdx + rsi]  // xmm2 <- w3 := w[k]^3 = w[3*k]
   movddup xmm3, [r11]       // xmm3 <- (ar, ar) := (fft3[k].re, fft3[k].re)
   movddup xmm4, [r11 + 8]   // xmm4 <- (ai, ai) := (fft3[k].im, fft3[k].im)
@@ -2876,7 +2914,11 @@ asm
   movlhps xmm10, xmm11
   pshufd xmm10, xmm10, $a0  // xmm10 <- (c5_3, c5_3, c5_4, c5_4)
   pshufd xmm11, xmm10, $4e  // xmm11 <- (c5_4, c5_4, c5_3, c5_3)
+{$ifdef FPC}
+  movdqu xmm7, [rip + cHiC64SgnMask]
+{$else}
   movdqu xmm7, cHiC64SgnMask
+{$endif}
   xorps xmm11, xmm7         // xmm11 <- (c5_4, c5_4, -c5_3, -c5_3)
 
   mov r8, [rcx]             // r8 <- @data[0]
@@ -2916,7 +2958,11 @@ asm
   mulps xmm3, xmm11         // xmm3 <- (c5_4*D, -c5_3*D)
   addps xmm3, xmm4          // xmm3 <- T = (c5_3*C + c5_4*D, c5_4*C - c5_3*D)
   pshufd xmm3, xmm3, $b1    // xmm3 <- (T[0].im, T[0].re, T[1].im, T[1].re)
+{$ifdef FPC}
+  movdqu xmm7, [rip + cImSgnMaskF32]
+{$else}
   movdqu xmm7, cImSgnMaskF32
+{$endif}
   xorps xmm3, xmm7          // xmm3 <- T' = (T[0].im, -T[0].re, T[1].im, -T[1].re)
 
   movaps xmm6, xmm0         // xmm6 <- x0 + U
@@ -3039,7 +3085,11 @@ asm
   mulpd xmm7, xmm3
   addpd xmm6, xmm7          // xmm6 <- T := C*c5_3 + D*c5_4
   pshufd xmm6, xmm6, $4e    // xmm6 <- (T.im, T.re)
+{$ifdef FPC}
+  movdqu xmm7, [rip + cImSgnMaskF64]
+{$else}
   movdqu xmm7, cImSgnMaskF64
+{$endif}
   xorpd xmm6, xmm7          // xmm6 <- T' := (T.im, -T.re)
 
   movapd xmm7, xmm0         // xmm7 <- x0
@@ -3064,7 +3114,11 @@ asm
   mulpd xmm7, xmm3
   subpd xmm6, xmm7          // xmm6 <- T := C*c5_4 - D*c5_3
   pshufd xmm6, xmm6, $4e
+{$ifdef FPC}
+  movdqu xmm7, [rip + cImSgnMaskF64]
+{$else}
   movdqu xmm7, cImSgnMaskF64
+{$endif}
   xorpd xmm6, xmm7          // xmm6 <- T' := (T.im, -T.re)
 
   movapd xmm7, xmm0
@@ -3151,7 +3205,11 @@ asm
   mov [rsp + 120], rsi
   mov [rsp + 128], r12
 
+{$ifdef FPC}
+  movdqu xmm12, [rip + cImSgnMaskF32]
+{$else}
   movdqu xmm12, cImSgnMaskF32
+{$endif}
   movss xmm8, [r8]          // xmm8 <- c5_1
   movss xmm9, [r8 + 4]      // xmm9 <- c5_2
   movlhps xmm8, xmm9
@@ -3162,16 +3220,20 @@ asm
   movlhps xmm10, xmm11
   pshufd xmm10, xmm10, $a0  // xmm10 <- (c5_3, c5_3, c5_4, c5_4)
   pshufd xmm11, xmm10, $4e  // xmm11 <- (c5_4, c5_4, c5_3, c5_3)
+{$ifdef FPC}
+  movdqu xmm7, [rip + cHiC64SgnMask]
+{$else}
   movdqu xmm7, cHiC64SgnMask
+{$endif}
   xorps xmm11, xmm7         // xmm11 <- (c5_4, c5_4, -c5_3, -c5_3)
 
   mov rax, [rdx + 16] // RAX <- N/5
   shl rax, 3          // RAX <- (N/5)*SizeOf(TCmplx64)
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/5]
-  lea r10, r9 + rax   // R10 <- @data[2N/5]
-  lea r11, r10 + rax  // R11 <- @data[3N/5]
-  lea r12, r11 + rax  // R12 <- @data[4N/5]
+  lea r9, [r8 + rax]  // R9  <- @data[N/5]
+  lea r10, [r9 + rax] // R10 <- @data[2N/5]
+  lea r11, [r10 + rax]// R11 <- @data[3N/5]
+  lea r12, [r11 + rax]// R12 <- @data[4N/5]
   shr rax, 3          // RAX <- N/5
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
@@ -3194,7 +3256,7 @@ asm
   addsubps xmm3, xmm2
   movq xmm2, xmm3           // xmm2 <- w2*fft2[k]
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movq xmm5, [rdx + rsi]    // xmm5 <- w3 := w[k]^3 = w[3*k]
   pshufd xmm5, xmm5, $14    // xmm5 <- (w3r, w3i, w3i, w3r)
   movq xmm6, [r11]          // xmm6 <- (ar, ai) := (fft3[k].re, fft3[k].im)
@@ -3366,15 +3428,19 @@ asm
   mov rax, [rdx + 16] // RAX <- N/5
   shl rax, 4          // RAX <- (N/5)*SizeOf(TCmplx128)
   mov r8, [rcx]       // R8  <- @data[0]
-  lea r9, r8 + rax    // R9  <- @data[N/5]
-  lea r10, r9 + rax   // R10 <- @data[2N/5]
-  lea r11, r10 + rax  // R11 <- @data[3N/5]
-  lea r12, r11 + rax  // R12 <- @data[4N/5]
+  lea r9, [r8 + rax]  // R9  <- @data[N/5]
+  lea r10, [r9 + rax] // R10 <- @data[2N/5]
+  lea r11, [r10 + rax]// R11 <- @data[3N/5]
+  lea r12, [r11 + rax]// R12 <- @data[4N/5]
   shr rax, 4          // RAX <- N/5
   mov rcx, [rdx + 8]  // RCX <- w.stride
   mov rdx, [rdx]      // RDX <- @w
   xor rbx, rbx        // RBX <- k*w.stride
+{$ifdef FPC}
+  movdqu xmm8, [rip + cImSgnMaskF64]
+{$else}
   movdqu xmm8, cImSgnMaskF64
+{$endif}
 @L:
   movupd xmm0, [rdx + rbx]  // xmm0 <- w1
   movddup xmm1, [r9]        // xmm1 <- (ar, ar) := (fft1[k].re, fft1[k].re)
@@ -3393,7 +3459,7 @@ asm
   addsubpd xmm3, xmm4
   movapd xmm2, xmm3         // xmm2 <- x2 := fft2[k]*w2
 
-  lea rsi, 2*rbx + rbx
+  lea rsi, [2*rbx + rbx]
   movupd xmm0, [rdx + rsi]  // xmm2 <- w3 := w[k]^3 = w[3*k]
   movddup xmm3, [r11]       // xmm3 <- (ar, ar) := (fft3[k].re, fft3[k].re)
   movddup xmm4, [r11 + 8]   // xmm4 <- (ai, ai) := (fft3[k].im, fft3[k].im)
@@ -3611,8 +3677,16 @@ asm
   dec ecx                   // ECX <- N - 1
   mov r10, 16               // R10 <- k*SizeOf(TCmplx128), k := 1
   add rax, 16               // RAX <- @W[1]
+{$ifdef FPC}
+  movupd xmm5, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm5, cImSgnMaskF64
+{$endif}
+{$ifdef FPC}
+  movddup xmm4, [rip + cHalf]
+{$else}
   movddup xmm4, cHalf
+{$endif}
 @L:
   movupd xmm0, [rsi + r10]  // xmm0 <- A := Z[k]
   mov r11, r9
@@ -3638,7 +3712,7 @@ asm
   movapd xmm1, xmm0
   addpd xmm0, xmm2
   movupd [rdi + r10], xmm0  // X[k] <- E + T
-  lea r11, r10 + r9         // R11 <- (N + k) * SizeOf(TCmplx128)
+  lea r11, [r10 + r9]       // R11 <- (N + k) * SizeOf(TCmplx128)
   subpd xmm1, xmm2
   movupd [rdi + r11], xmm1  // X[k + N] <- E - T
 
@@ -3703,8 +3777,16 @@ asm
   dec rcx                   // ECX <- N - 1
   mov r10, 8                // R10 <- k*SizeOf(TCmplx64), k := 1
   add rax, 8                // RAX <- @W[1]
+{$ifdef FPC}
+  movups xmm5, [rip + cImSgnMaskF32]
+{$else}
   movups xmm5, cImSgnMaskF32
+{$endif}
+{$ifdef FPC}
+  movups xmm4, [rip + cHalf]
+{$else}
   movups xmm4, cHalf
+{$endif}
 @L:
   movq xmm0, [rsi + r10]    // xmm0 <- A := Z[k]
   mov r11, r9
@@ -3729,9 +3811,9 @@ asm
   addsubps xmm3, xmm0       // xmm3 <- T := W[k]*O
 
   addps xmm2, xmm3
-  movq [rdi + r10], xmm2  // X[k] <- E + T
+  movq [rdi + r10], xmm2    // X[k] <- E + T
 
-  add r10, 8               // k*SizeOf(TCmplx64)++
+  add r10, 8                // k*SizeOf(TCmplx64)++
   add rax, rdx              // k*w.Stride++
   dec ecx
   jnz @L
@@ -3795,8 +3877,16 @@ asm
   dec rcx                   // ECX <- N - 1
   mov r10, 16               // R10 <- k*SizeOf(TCmplx128), k := 1
   add rax, 16               // RAX <- @W[1]
+{$ifdef FPC}
+  movupd xmm5, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm5, cImSgnMaskF64
+{$endif}
+{$ifdef FPC}
+  movddup xmm4, [rip + cHalf]
+{$else}
   movddup xmm4, cHalf
+{$endif}
 @L:
   movupd xmm0, [rsi + r10]  // xmm0 <- A := Z[k]
   mov r11, r9
@@ -3869,8 +3959,8 @@ asm
   shr r8, 1               // R8 <- N2 := N div 2
   mov r10, r9             // R10 <- N
   shl r10, 3              // R10 <- N * SizeOf(TCmplx64)
-  lea r11, rdi + r10      // R11 <- @X[N]
-  lea r10, rsi + r10      // R10 <- @Z[N]
+  lea r11, [rdi + r10]    // R11 <- @X[N]
+  lea r10, [rsi + r10]    // R10 <- @Z[N]
 
   movd xmm0, [rsi]
   pshufd xmm0, xmm0, 0        // xmm0 <- (Z[0].Re, Z[0].Re)
@@ -3880,8 +3970,16 @@ asm
   pshufd xmm0, xmm0, 1
   movq [rdi], xmm0            // X[0] <- (Z[0].Re + Z[N].Re, Z[0].Re - Z[N].Re)
 
+{$ifdef FPC}
+  movups xmm6, [rip + cImSgnMaskF32]
+{$else}
   movups xmm6, cImSgnMaskF32
+{$endif}
+{$ifdef FPC}
+  movups xmm7, [rip + cReSgnMaskF32]
+{$else}
   movups xmm7, cReSgnMaskF32
+{$endif}
   add rsi, 8                  // RSI <- @Z[1]
   sub r10, 8                  // R10 <- @Z[N - 1]
   add rdi, 8                  // RDI <- @X[1]
@@ -3889,7 +3987,7 @@ asm
   add rax, 8                  // RAX <_ @W[1]
   dec r8
 @L:
-  movq xmm0, [rsi]          // xmm0 <- A := Z[k]
+  movq xmm0, [rsi]            // xmm0 <- A := Z[k]
   movq xmm1, xmm0
   movq xmm2, [r10]            // xmm1 <- Z[N - k]
   xorps xmm2, xmm6            // xmm1 <- B := Z[N - k]*
@@ -3983,8 +4081,8 @@ asm
   shr r8, 1               // R8 <- N2 := N div 2
   mov r10, r9             // R10 <- N
   shl r10, 4              // R10 <- N * SizeOf(TCmplx128)
-  lea r11, rdi + r10      // R11 <- @X[N]
-  lea r10, rsi + r10      // R10 <- @Z[N]
+  lea r11, [rdi + r10]      // R11 <- @X[N]
+  lea r10, [rsi + r10]      // R10 <- @Z[N]
 
   movddup xmm0, [rsi]         // xmm0 <- (Z[0].Re, Z[0].Re)
   movddup xmm1, [r10]         // xmm1 <- (Z[N].Re, Z[N].Re)
@@ -3992,7 +4090,11 @@ asm
   pshufd xmm0, xmm0, $4e
   movupd [rdi], xmm0          // X[0] <- (Z[0].Re + Z[N].Re, Z[0].Re - Z[N].Re)
 
+{$ifdef FPC}
+  movupd xmm6, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm6, cImSgnMaskF64
+{$endif}
   pshufd xmm7, xmm6, $4e      // xmm7 <- real signum mask
   add rsi, 16                 // RSI <- @Z[1]
   sub r10, 16                 // R10 <- @Z[N - 1]
@@ -4104,7 +4206,11 @@ asm
   // 4-block fft is performed first
   mov rdx, r9             // RDX <- N
   shr rdx, 2              // RDX <- N div 4
+{$ifdef FPC}
+  movups xmm5, [rip + cImSgnMaskF32]
+{$else}
   movups xmm5, cImSgnMaskF32
+{$endif}
 
   mov eax, [rdi + 12]     // EAX <- W[1].Im
   test eax, $80000000
@@ -4132,10 +4238,10 @@ asm
   movhlps xmm3, xmm0        // xmm3 <- t1 + t3
   movhlps xmm4, xmm1        // xmm4 <- t1 - t3
 
-  movq [rcx], xmm0         // data[0] <- t0 + t2
-  movq [rcx + 24], xmm3    // data[3] <- t1 + t3
-  movq [rcx + 16], xmm1    // data[2] <- t0 - t2
-  movq [rcx + 8], xmm4     // data[1] <- t1 - t3
+  movq [rcx], xmm0          // data[0] <- t0 + t2
+  movq [rcx + 24], xmm3     // data[3] <- t1 + t3
+  movq [rcx + 16], xmm1     // data[2] <- t0 - t2
+  movq [rcx + 8], xmm4      // data[1] <- t1 - t3
 
   add rcx, 32
   dec rdx
@@ -4205,8 +4311,8 @@ asm
   pshufd xmm1, xmm1, $14    // xmm1 <- (w1r, w1i, w1i, w1r)
 
   // w * d[J]
-  lea rax, r8 + rbx         // RAX <- J := I + Mmax
-  lea rax, rsi + 8*rax      // RAX <- @d[J]
+  lea rax, [r8 + rbx]       // RAX <- J := I + Mmax
+  lea rax, [rsi + 8*rax]    // RAX <- @d[J]
   movq xmm2, [rax]          // xmm2 <- (ar, ai) := d[J]
   pshufd xmm2, xmm2, $50    // xmm2 <- (ar, ar, ai, ai)
   mulps xmm2, xmm1          // xmm2 <- (w1r*ar, w1i*ar, w1i*ai, w1r*ai)
@@ -4215,7 +4321,7 @@ asm
 
   // d[J] := d[I] - w*d[J]
   // d[I] := d[I] + w*d[J]
-  lea rdx, rsi + 8*r8
+  lea rdx, [rsi + 8*r8]
   movq xmm4, [rdx]          // xmm4 <- d[I]
   movq xmm3, xmm4           // xmm3 <- d[I]
   subps xmm3, xmm2
@@ -4235,8 +4341,8 @@ asm
   cmp r8, r9
   jge @ExitL3               // if (I >= N) goto @ExitL3
 
-  lea rax, r8 + rbx         // RAX <- J := I + Mmax
-  lea rax, rsi + 8*rax      // RAX <- @d[J]
+  lea rax, [r8 + rbx]       // RAX <- J := I + Mmax
+  lea rax, [rsi + 8*rax]    // RAX <- @d[J]
 
   movq xmm2, [rax]          // xmm2 <- (a1r, a1i) := d[J]
   movq xmm3, [rax + 8*r10]  // xmm3 <- (a2r, a2i) := d[J + IStep]
@@ -4247,7 +4353,7 @@ asm
   mulps xmm3, xmm1          // xmm3 <- (a1i*wi, a1r*wi, a2i*wi, a2r*wi)
   addsubps xmm2, xmm3       // xmm2 <- (a1*w, a2*w) = (w*d[J], w*d[J + IStep])
 
-  lea rdx, rsi + 8*r8
+  lea rdx, [rsi + 8*r8]
   movq xmm4, [rdx]          // xmm4 <- d[I]
   movq xmm5, [rdx + 8*r10]  // xmm5 <- d[I + IStep]
   movlhps xmm4, xmm5        // xmm4 <- (d[I], d[I + IStep])
@@ -4263,7 +4369,7 @@ asm
   movq [rax + 8*r10], xmm3  // d[J + IStep] <- d[I + IStep] - w*d[J + IStep]
   movq [rdx + 8*r10], xmm4  // d[I + IStep] <- d[I + IStep] + w*d[J + IStep]
 
-  lea r8, r8 + 2*r10
+  lea r8, [r8 + 2*r10]
   jmp @L3
 
 @ExitL3:
@@ -4419,7 +4525,11 @@ asm
   // 4-block fft is performed first
   mov rdx, r9             // RDX <- N
   shr rdx, 2              // RDX <- N div 4
+{$ifdef FPC}
+  movups xmm5, [rip + cImSgnMaskF64]
+{$else}
   movups xmm5, cImSgnMaskF64
+{$endif}
 
   mov eax, [rdi + 28]     // EAX <- W[1].Im[4..7]
   test eax, $80000000
@@ -4528,7 +4638,7 @@ asm
   mov rdx, r8               // RDX <- I
   shl rdx, 4                // RDX <- I * SizeOf(TCmplx128)
   add rdx, rsi              // RDX <- @d[I]
-  lea rax, r8 + rbx         // RAX <- J := I + Mmax
+  lea rax, [r8 + rbx]         // RAX <- J := I + Mmax
   shl rax, 4                // RAX <- J * SizeOf(TCmplx128)
   add rax, rsi              // RAX <- @d[J]
 
@@ -4558,7 +4668,7 @@ asm
   mov rdx, r8               // RDX <- I
   shl rdx, 4                // RDX <- I * SizeOf(TCmplx128)
   add rdx, rsi              // RDX <- @d[I]
-  lea rax, r8 + rbx         // RAX <- J := I + Mmax
+  lea rax, [r8 + rbx]       // RAX <- J := I + Mmax
   shl rax, 4                // RAX <- J * SizeOf(TCmplx128)
   add rax, rsi              // RAX <- @d[J]
 
@@ -4585,7 +4695,7 @@ asm
   mov rdx, r8               // RDX <- I
   shl rdx, 4                // RDX <- I * SizeOf(TCmplx128)
   add rdx, rsi              // RDX <- @d[I]
-  lea rax, r8 + rbx         // RAX <- J := I + Mmax
+  lea rax, [r8 + rbx]       // RAX <- J := I + Mmax
   shl rax, 4                // RAX <- J * SizeOf(TCmplx128)
   add rax, rsi              // RAX <- @d[J]
 
@@ -5761,9 +5871,17 @@ asm
   add r8, r9
   dec rax                 // RAX <- N - 1
 
+{$ifdef FPC}
+  movupd xmm5, [rip + cImSgnMaskF32]
+{$else}
   movupd xmm5, cImSgnMaskF32
+{$endif}
+{$ifdef FPC}
+  movupd xmm4, [rip + cHalf]
+{$else}
   movupd xmm4, cHalf
-  lea r10, rcx + 8*rax    // R10 <- @y[N - 1]
+{$endif}
+  lea r10, [rcx + 8*rax]  // R10 <- @y[N - 1]
   add rcx, 8              // RCX <- @y[1]
   inc rax
   shr rax, 1              // RAX <- N/2
@@ -5854,7 +5972,7 @@ asm
   mov rcx, [rcx]            // RCX <- @c0[0]
   mov rdx, [rdx]            // RDX <- @c1[0]
   mov r8, [r8]              // R8 <- @y[0]
-  lea r9, r8 + 8*rax        // R9 <- @y[N]
+  lea r9, [r8 + 8*rax]      // R9 <- @y[N]
 
   mov r10d, [rdx]           // R10d <- c1[0].Re
   shl r10, 32
@@ -5867,8 +5985,16 @@ asm
   add r8, 8                 // R8 <- @y[1]
   sub r9, 8                 // R9 <- @y[N - 1]
 
+{$ifdef FPC}
+  movupd xmm4, [rip + cReSgnMaskF32]
+{$else}
   movupd xmm4, cReSgnMaskF32
+{$endif}
+{$ifdef FPC}
+  movupd xmm5, [rip + cImSgnMaskF32]
+{$else}
   movupd xmm5, cImSgnMaskF32
+{$endif}
   shr rax, 1                // RAX <- N/2
   mov r10, rax              // R10 <- N/2
   shr rax, 1
@@ -6115,8 +6241,16 @@ asm
   add r8, r9
   dec rax                 // RAX <- N - 1
 
+{$ifdef FPC}
+  movupd xmm5, [rip + cImSgnMaskF64]
+{$else}
   movupd xmm5, cImSgnMaskF64
+{$endif}
+{$ifdef FPC}
+  movddup xmm4, [rip + cHalf]
+{$else}
   movddup xmm4, cHalf
+{$endif}
   mov r10, rax
   shl r10, 4              // R10 <- (N - 1) * SizeOf(TCmplx128)
   add r10, rcx            // R10 <- @y[N - 1]

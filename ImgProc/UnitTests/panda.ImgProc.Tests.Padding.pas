@@ -3,14 +3,18 @@ unit panda.ImgProc.Tests.Padding;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , panda.ImgProc.Types
   , panda.ImgProc.Padding
   ;
 
 type
-  TImagePaddingTests = class(TTestCase)
+  TImagePaddingTests = class(TNDATestCase)
   protected
+    class function SourceIndex(aIndex, aSize: NativeInt; aType: TImgPaddingType): NativeInt; static;
+    procedure CheckReference<T>(aType: TImgPaddingType; aW, aH, aTop,
+      aBottom, aLeft, aRight: NativeInt; aNegative: Boolean);
+    procedure CheckReferenceCases<T>;
     procedure CheckPixels(const aImage: IImage<Byte>; const aExpected: array of Byte);
     procedure CheckImages(const aExpected, aActual: IImage<Byte>);
     procedure CheckWidePadding(aType: TImgPaddingType; const aExpected: array of Byte);
@@ -37,12 +41,18 @@ type
     procedure ReflectedCorners;
     procedure ReversedCorners;
     procedure TwoPixelReflections;
+    procedure ReferenceByte;
+    procedure ReferenceSingle;
+    procedure ReferenceDouble;
+    procedure ReferenceRGB;
+    procedure MutableConfiguration;
   end;
 
 implementation
 
 uses
     System.Math
+  , System.SysUtils
   , panda.ImgProc.Images
   , panda.ImgProc.CSCvt
   ;
@@ -547,6 +557,173 @@ begin
   padded := padding.Pad<Byte>(source);
 
   CheckPixels(padded, [1,1,2,2,1, 1,2, 2,1,1,2]);
+end;
+
+class function TImagePaddingTests.SourceIndex(aIndex, aSize: NativeInt;
+  aType: TImgPaddingType): NativeInt;
+begin
+  if aType = ptConstant then begin
+    if (aIndex < 0) or (aIndex >= aSize) then exit(-1);
+  end else if aType = ptFixed then
+    exit(EnsureRange(aIndex, NativeInt(0), aSize - 1));
+  if aSize = 1 then exit(0);
+  while (aIndex < 0) or (aIndex >= aSize) do begin
+    case aType of
+      ptPeriodic:
+        if aIndex < 0 then Inc(aIndex, aSize) else Dec(aIndex, aSize);
+      ptReflected:
+        if aIndex < 0 then aIndex := -aIndex else aIndex := 2 * (aSize - 1) - aIndex;
+      ptReversed:
+        if aIndex < 0 then aIndex := -aIndex - 1 else aIndex := 2 * aSize - aIndex - 1;
+    end;
+  end;
+  Result := aIndex;
+end;
+
+procedure TImagePaddingTests.CheckReference<T>(aType: TImgPaddingType;
+  aW, aH, aTop, aBottom, aLeft, aRight: NativeInt; aNegative: Boolean);
+var storage, saved: TArray<Byte>;
+    image, source, padded: IImage<T>;
+    padding: TImgPadding;
+    constantValue: T;
+    stride, signedStride, origin, fullW, fullH, x, y, sx, sy, b: NativeInt;
+    pixel, expected: PByte;
+
+begin
+  fullW := aW + aLeft + aRight;
+  fullH := aH + aTop + aBottom;
+  stride := fullW * SizeOf(T) + 7;
+  SetLength(storage, fullH * stride + 16);
+  FillChar(storage[0], Length(storage), $A5);
+  origin := 8;
+  signedStride := stride;
+  if aNegative then begin
+    Inc(origin, (fullH - 1) * stride);
+    signedStride := -stride;
+  end;
+  image := TImgUt.AsImage<T>(@storage[origin], fullW, fullH, signedStride);
+  y := 0;
+  while y < aH do begin
+    x := 0;
+    while x < aW do begin
+      pixel := image.Data + (y + aTop) * signedStride + (x + aLeft) * SizeOf(T);
+      b := 0;
+      while b < SizeOf(T) do begin
+        pixel[b] := (x * 7 + y * 17 + b * 3) mod 64;
+        Inc(b);
+      end;
+      if SizeOf(T) > 1 then pixel[SizeOf(T) - 1] := $3F;
+      Inc(x);
+    end;
+    Inc(y);
+  end;
+  FillChar(constantValue, SizeOf(T), $40);
+  saved := Copy(storage);
+  source := TImgUt.AsImage<T>(image.Data + aTop * signedStride + aLeft * SizeOf(T),
+    aW, aH, signedStride);
+  padding.Init(aTop, aBottom, aLeft, aRight, aType);
+
+  padded := padding.Pad<T>(source, constantValue);
+
+  CheckTrue(CompareMem(@storage[0], @saved[0], Length(storage)));
+
+  padding.Fill<T>(image, constantValue);
+
+  y := 0;
+  while y < fullH do begin
+    sy := SourceIndex(y - aTop, aH, aType);
+    x := 0;
+    while x < fullW do begin
+      sx := SourceIndex(x - aLeft, aW, aType);
+      if (sy < 0) or (sx < 0) then expected := @constantValue
+      else expected := @saved[origin + (aTop + sy) * signedStride + (aLeft + sx) * SizeOf(T)];
+      CheckTrue(CompareMem(expected, image.Data + y * signedStride + x * SizeOf(T), SizeOf(T)));
+      CheckTrue(CompareMem(expected, padded.Data + y * padded.WidthStep + x * SizeOf(T), SizeOf(T)));
+      Inc(x);
+    end;
+    b := fullW * SizeOf(T);
+    while b < stride do begin
+      CheckEquals($A5, storage[8 + y * stride + b]);
+      Inc(b);
+    end;
+    Inc(y);
+  end;
+  b := 0;
+  while b < 8 do begin
+    CheckEquals($A5, storage[b]);
+    CheckEquals($A5, storage[Length(storage) - 1 - b]);
+    Inc(b);
+  end;
+end;
+
+procedure TImagePaddingTests.CheckReferenceCases<T>;
+var method: Integer;
+begin
+  method := Ord(Low(TImgPaddingType));
+  while method <= Ord(High(TImgPaddingType)) do begin
+    CheckReference<T>(TImgPaddingType(method), 1, 1, 0, 0, 0, 0, False);
+
+    CheckReference<T>(TImgPaddingType(method), 1, 3, 5, 7, 4, 8, True);
+
+    CheckReference<T>(TImgPaddingType(method), 3, 1, 4, 8, 5, 7, False);
+
+    CheckReference<T>(TImgPaddingType(method), 2, 2, 3, 4, 5, 6, False);
+
+    CheckReference<T>(TImgPaddingType(method), 2, 2, 3, 4, 5, 6, True);
+
+    CheckReference<T>(TImgPaddingType(method), 3, 4, 0, 0, 1, 0, True);
+
+    CheckReference<T>(TImgPaddingType(method), 4, 3, 0, 0, 0, 1, False);
+
+    CheckReference<T>(TImgPaddingType(method), 3, 4, 3, 0, 0, 0, False);
+
+    CheckReference<T>(TImgPaddingType(method), 4, 3, 0, 3, 0, 0, True);
+
+    CheckReference<T>(TImgPaddingType(method), 5, 3, 8, 9, 7, 11, True);
+    Inc(method);
+  end;
+end;
+
+procedure TImagePaddingTests.ReferenceByte;
+begin
+  CheckReferenceCases<Byte>;
+end;
+
+procedure TImagePaddingTests.ReferenceSingle;
+begin
+  CheckReferenceCases<Single>;
+end;
+
+procedure TImagePaddingTests.ReferenceDouble;
+begin
+  CheckReferenceCases<Double>;
+end;
+
+procedure TImagePaddingTests.ReferenceRGB;
+begin
+  CheckReferenceCases<TRGB24>;
+end;
+
+procedure TImagePaddingTests.MutableConfiguration;
+var image: IImage<Byte>;
+    padding: TImgPadding;
+begin
+  image := TImgUt.AsImage<Byte>([[Byte(0),1,2,3,0]]);
+  padding.Init(0, 0, 1, 1, ptFixed);
+
+  padding.Fill<Byte>(image);
+
+  CheckPixels(image, [1,1,2,3,3]);
+
+  padding.PaddingType := ptPeriodic;
+  padding.Fill<Byte>(image);
+
+  CheckPixels(image, [3,1,2,3,1]);
+
+  padding.Init(0, 0, 1, 1, ptReflected);
+  padding.Fill<Byte>(image);
+
+  CheckPixels(image, [2,1,2,3,2]);
 end;
 
 initialization

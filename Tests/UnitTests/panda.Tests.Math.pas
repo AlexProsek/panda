@@ -3,8 +3,7 @@ unit panda.Tests.Math;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.Math
   , panda.Arithmetic
@@ -269,14 +268,14 @@ implementation
 uses
     panda.ArrManip
   , panda.cvArithmetic
-  , System.SysUtils
+  , SysUtils
 {$ifdef BLAS}
   , LibCBLAS
 {$endif}
   ;
 
 type
-  TMathAccess = class(TNDAMath);
+  TMathAccess = {$ifdef FPC}TNDAMath{$else}class(TNDAMath){$endif};
 
 {$ifdef BLAS}
   TGramSSyrkProc = procedure (aOrder: Tcblas_ORDER; aUplo: Tcblas_UPLO;
@@ -599,13 +598,13 @@ begin
 end;
 
 function softmax(const aX: INDArray<Single>): INDArray<Single>;
-var x, tmp: TTensorF32;
+var x, tmp, transposed: TTensorF32;
 begin
-  with nda do begin
-    x := Exp(aX);
-    tmp := TotalAtLvl(x, -1);
-    Result := Transpose<Single>(Transpose<Single>(x) / tmp);
-  end;
+  x := nda.Exp(aX);
+  tmp := nda.TotalAtLvl(x, -1);
+  transposed := nda.Transpose<Single>(x);
+  transposed := transposed / tmp;
+  Result := nda.Transpose<Single>(transposed);
 end;
 
 procedure TMathTests.Softmax1D;
@@ -626,7 +625,7 @@ var x: TNDAItems<Single>;
 begin
   x := softmax(nda.AsArray<Single>([[1, 0, 1], [0, 0, 1]]));
 
-  CheckTrue(nda.TryAsDynArray2D<Single>(x, m));
+  CheckTrue(nda.TryAsDynArray2D<Single>(x.Base, m));
   CheckEquals(2, Length(m));
   CheckEquals(3, Length(m[0]));
   CheckEquals(3, Length(m[1]));

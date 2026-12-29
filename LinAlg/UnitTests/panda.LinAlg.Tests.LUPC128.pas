@@ -3,7 +3,6 @@ interface
 
 uses
     panda.LinAlg.Base
-  , TestFramework
   , panda.Nums
   , panda.Intfs
   , panda.Arrays

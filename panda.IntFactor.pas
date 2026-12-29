@@ -3,9 +3,9 @@ unit panda.IntFactor;
 interface
 
 uses
-    System.Math
-  , System.SysUtils
-  , System.Generics.Collections
+    Math
+  , SysUtils
+  , Generics.Collections
   , panda.NumsQP
   ;
 
@@ -176,7 +176,12 @@ begin
 
     pwr := 0;
     while True do begin
+      {$ifdef FPC}
+      q := aValue div 3;
+      r := aValue mod 3;
+      {$else}
       DivMod(aValue, 3, q, r);
+      {$endif}
       if r = 0 then begin
         aValue := q;
         Inc(pwr);
@@ -190,7 +195,12 @@ begin
 
     pwr := 0;
     while True do begin
+      {$ifdef FPC}
+      q := aValue div 5;
+      r := aValue mod 5;
+      {$else}
       DivMod(aValue, 5, q, r);
+      {$endif}
       if r = 0 then begin
         aValue := q;
         Inc(pwr);
@@ -207,7 +217,12 @@ begin
     while k * k <= aValue do begin
       pwr := 0;
       while True do begin
+        {$ifdef FPC}
+        q := aValue div k;
+        r := aValue mod k;
+        {$else}
         DivMod(aValue, k, q, r);
+        {$endif}
         if r = 0 then begin
           aValue := q;
           Inc(pwr);

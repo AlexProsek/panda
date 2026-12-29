@@ -55,7 +55,11 @@ asm
   movd xmm0, edx
   movss xmm1, xmm0
   pshufd xmm1, xmm0, 0 // xmm1 <- 4 x Y
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rcx]
   movdqa xmm2, xmm1
@@ -82,8 +86,8 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  cmp rax, rdx
+  mov eax, dword ptr [rcx]
+  cmp eax, edx
   jl @cmpLT
   mov byte ptr [r8], 0
   jmp @cmpEnd
@@ -115,7 +119,11 @@ asm
   mov r10, r9
   shr r9, 3
   jz @rest
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rcx]
   movdqu xmm1, [rdx]
@@ -144,9 +152,9 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  movzx r9, [rdx]
-  cmp rax, r9
+  mov eax, dword ptr [rcx]
+  mov r9d, dword ptr [rdx]
+  cmp eax, r9d
   jl @cmpLT
   mov byte ptr [r8], 0
   jmp @cmpEnd
@@ -184,7 +192,11 @@ asm
   movd xmm0, edx
   movss xmm1, xmm0
   pshufd xmm1, xmm0, 0 // xmm1 <- 4 x Y
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm2, [rcx]
   pcmpgtd xmm2, xmm1
@@ -210,8 +222,8 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  cmp rax, rdx
+  mov eax, dword ptr [rcx]
+  cmp eax, edx
   jg @GT
   mov byte ptr [r8], 1
   jmp @cmpEnd
@@ -244,7 +256,11 @@ asm
   mov r10, r9
   shr r9, 3
   jz @rest
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rdx]
   movdqu xmm1, [rcx]
@@ -274,9 +290,9 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rdx]
-  movzx r9, [rcx]
-  cmp rax, r9
+  mov eax, dword ptr [rdx]
+  mov r9d, dword ptr [rcx]
+  cmp eax, r9d
   jl @cmpLT
   mov byte ptr [r8], 1
   jmp @cmpEnd
@@ -313,7 +329,11 @@ asm
   movd xmm0, edx
   movss xmm1, xmm0
   pshufd xmm1, xmm0, 0 // xmm1 <- 4 x Y
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm2, [rcx]
   pcmpgtd xmm2, xmm1
@@ -338,8 +358,8 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  cmp rax, rdx
+  mov eax, dword ptr [rcx]
+  cmp eax, edx
   jg @GT
   mov byte ptr [r8], 0
   jmp @cmpEnd
@@ -371,7 +391,11 @@ asm
   mov r10, r9
   shr r9, 3
   jz @rest
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rdx]
   movdqu xmm1, [rcx]
@@ -400,9 +424,9 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rdx]
-  movzx r9, [rcx]
-  cmp rax, r9
+  mov eax, dword ptr [rdx]
+  mov r9d, dword ptr [rcx]
+  cmp eax, r9d
   jl @cmpLT
   mov byte ptr [r8], 0
   jmp @cmpEnd
@@ -440,7 +464,11 @@ asm
   movd xmm0, edx
   movss xmm1, xmm0
   pshufd xmm1, xmm0, 0 // xmm1 <- 4 x Y
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rcx]
   movdqa xmm2, xmm1
@@ -468,8 +496,8 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  cmp rax, rdx
+  mov eax, dword ptr [rcx]
+  cmp eax, edx
   jl @cmpLT
   mov byte ptr [r8], 1
   jmp @cmpEnd
@@ -502,7 +530,11 @@ asm
   mov r10, r9
   shr r9, 3
   jz @rest
+{$ifdef FPC}
+  movdqu xmm4, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm4, cOnesUI8x16
+{$endif}
 @L:
   movdqu xmm0, [rcx]
   movdqu xmm1, [rdx]
@@ -532,9 +564,9 @@ asm
   and r10, 7
   jz @end
 @Lrest:
-  movzx rax, [rcx]
-  movzx r9, [rdx]
-  cmp rax, r9
+  mov eax, dword ptr [rcx]
+  mov r9d, dword ptr [rdx]
+  cmp eax, r9d
   jl @cmpLT
   mov byte ptr [r8], 1
   jmp @cmpEnd
@@ -572,7 +604,11 @@ asm
   punpcklbw xmm0, xmm0
   punpcklwd xmm0, xmm0
   shufps xmm0, xmm0, 0
+{$ifdef FPC}
+  movdqu xmm4, [rip + cSgnsUI8x16]
+{$else}
   movdqu xmm4, cSgnsUI8x16
+{$endif}
   pxor xmm0, xmm4
 @L:
   movdqu xmm1, [rcx]
@@ -675,9 +711,17 @@ asm
   punpcklbw xmm0, xmm0
   punpcklwd xmm0, xmm0
   shufps xmm0, xmm0, 0
+{$ifdef FPC}
+  movdqu xmm4, [rip + cSgnsUI8x16]
+{$else}
   movdqu xmm4, cSgnsUI8x16
+{$endif}
   pxor xmm0, xmm4
+{$ifdef FPC}
+  movdqu xmm1, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm1, cOnesUI8x16
+{$endif}
   paddb xmm0, xmm1
 @L:
   movdqu xmm1, [rcx]
@@ -737,7 +781,11 @@ asm
   punpcklbw xmm0, xmm0
   punpcklwd xmm0, xmm0
   shufps xmm0, xmm0, 0
+{$ifdef FPC}
+  movdqu xmm4, [rip + cSgnsUI8x16]
+{$else}
   movdqu xmm4, cSgnsUI8x16
+{$endif}
   pxor xmm0, xmm4
 @L:
   movdqu xmm1, [rcx]
@@ -790,7 +838,11 @@ asm
   mov r10, r9
   shr r9, 3
   jz @rest
+{$ifdef FPC}
+  movups xmm4, [rip + cOnesF32x4]
+{$else}
   movups xmm4, cOnesF32x4
+{$endif}
 @L:
   movups xmm0, [rcx]
   movups xmm1, [r8]
@@ -855,9 +907,17 @@ asm
   punpcklbw xmm0, xmm0
   punpcklwd xmm0, xmm0
   shufps xmm0, xmm0, 0
+{$ifdef FPC}
+  movdqu xmm4, [rip + cSgnsUI8x16]
+{$else}
   movdqu xmm4, cSgnsUI8x16
+{$endif}
   pxor xmm0, xmm4
+{$ifdef FPC}
+  movdqu xmm1, [rip + cOnesUI8x16]
+{$else}
   movdqu xmm1, cOnesUI8x16
+{$endif}
   paddb xmm0, xmm1
 @L:
   movdqu xmm1, [rcx]

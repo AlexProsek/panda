@@ -3,8 +3,7 @@ unit panda.Tests.Formatter;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.Arrays
   , panda.Formatter

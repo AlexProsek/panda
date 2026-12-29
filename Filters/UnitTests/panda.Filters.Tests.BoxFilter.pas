@@ -3,8 +3,7 @@ unit panda.Filters.Tests.BoxFilter;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.DynArrayUtils
   , panda.Filters.BoxFilter

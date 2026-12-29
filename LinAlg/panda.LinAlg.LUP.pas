@@ -122,9 +122,9 @@ implementation
 uses
     panda.Arrays
   , panda.DynArrayUtils
-  , System.Classes
-  , System.SysUtils
-  , System.Math
+  , Classes
+  , SysUtils
+  , Math
   ;
 
 {$POINTERMATH ON}

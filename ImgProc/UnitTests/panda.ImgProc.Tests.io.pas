@@ -3,7 +3,7 @@ unit panda.ImgProc.Tests.io;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , System.SysUtils
   , System.Classes
   , System.IOUtils
@@ -13,6 +13,7 @@ uses
   , Winapi.ActiveX
   , Vcl.Graphics
   , panda.ImgProc.Types
+  , panda.ImgProc.Images
   , panda.ImgProc.io
   ;
 
@@ -24,7 +25,7 @@ type
     Palette: TArray<Word>;
   end;
 
-  TImageIOTests = class(TTestCase)
+  TImageIOTests = class(TNDATestCase)
   private
     fDir, fFile: string;
     function Page(aBits, aChannels, aPhoto: Word;
@@ -83,6 +84,12 @@ type
     procedure JpegRegression;
     procedure PngRegression;
     procedure GifRegression;
+    procedure StreamFormats;
+    procedure StreamRLE;
+    procedure StreamTiffPage;
+    procedure StreamTiffPrecision;
+    procedure StreamFailure;
+    procedure UnsupportedStreamFormat;
   end;
 
 implementation
@@ -934,6 +941,154 @@ end;
 procedure TImageIOTests.GifRegression;
 begin
   CheckLegacyFormat('.gif');
+end;
+
+procedure TImageIOTests.StreamFormats;
+const extensions: array [0..3] of string = ('.bmp', '.JpEg', '.png', '.gif');
+var source, decoded: IImage;
+    stream: TMemoryStream;
+    I: Integer;
+begin
+  source := TNDAImg<TRGB24>.Create(2, 2);
+  PRGB24(source.Data)^ := RGB24(10, 20, 30);
+  PRGB24(source.Data + 3)^ := RGB24(40, 50, 60);
+  PRGB24(source.Data + source.WidthStep)^ := RGB24(70, 80, 90);
+  PRGB24(source.Data + source.WidthStep + 3)^ := RGB24(100, 110, 120);
+  I := 0;
+  while I < Length(extensions) do begin
+    stream := TMemoryStream.Create;
+    try
+      CheckTrue(ExportImage(source, stream, extensions[I]));
+      CheckTrue(stream.Size > 0);
+
+      stream.Position := 0;
+      decoded := ImportImage(stream, extensions[I]);
+
+      CheckTrue(Assigned(decoded));
+      CheckEquals(2, decoded.Width);
+      CheckEquals(2, decoded.Height);
+      if extensions[I] = '.bmp' then begin
+        CheckEquals(10, PRGB24(decoded.Data)^.R);
+        CheckEquals(100, PRGB24(decoded.Data + decoded.WidthStep + 3)^.R);
+      end;
+      stream.Size := 0;
+    finally
+      stream.Free;
+    end;
+
+    CheckEquals(2, decoded.Width);
+    Inc(I);
+  end;
+end;
+
+procedure TImageIOTests.StreamRLE;
+var source, decoded: IImage;
+    stream: TMemoryStream;
+begin
+  source := TNDAImg<Byte>.Create(4, 2);
+  FillChar(source.Data^, 4, 17);
+  FillChar((source.Data + source.WidthStep)^, 4, 201);
+  stream := TMemoryStream.Create;
+  try
+    CheckTrue(ExportImage(source, stream, '.bmp', IEA_RLE));
+
+    stream.Position := 0;
+    decoded := ImportImage(stream, '.bmp');
+
+    CheckTrue(Assigned(decoded));
+    CheckTrue(decoded.GetItemType = TypeInfo(Byte));
+    CheckEquals(17, decoded.Data^);
+    CheckEquals(201, (decoded.Data + decoded.WidthStep)^);
+  finally
+    stream.Free;
+  end;
+end;
+
+procedure TImageIOTests.StreamTiffPage;
+var stream: TMemoryStream;
+    img: IImage;
+    first, second: TTiffPage;
+begin
+  first := Page(8, 1, 1, TBytes.Create(1, 2, 3, 4));
+  first.Width := 2;
+  first.Height := 2;
+  second := Page(8, 1, 1, TBytes.Create(21, 22, 23, 24));
+  second.Width := 2;
+  second.Height := 2;
+  WriteTiff([first, second]);
+  stream := TMemoryStream.Create;
+  try
+    stream.LoadFromFile(fFile);
+
+    img := ImportImage(stream, '.TIFF', IIA_PAGE or (Cardinal(1) shl IIA_PAGE_SHIFT));
+
+    CheckEquals(21, img.Data^);
+    CheckEquals(23, (img.Data + img.WidthStep)^);
+    stream.Size := 0;
+  finally
+    stream.Free;
+  end;
+
+  CheckEquals(21, img.Data^);
+end;
+
+procedure TImageIOTests.StreamTiffPrecision;
+var stream: TMemoryStream;
+    img: IImage;
+    p: TTiffPage;
+begin
+  p := Page(16, 1, 1, WordBytes([0, 1000, 32768, 65535]));
+  p.Width := 2;
+  p.Height := 2;
+  WriteTiff([p]);
+  stream := TMemoryStream.Create;
+  try
+    stream.LoadFromFile(fFile);
+
+    img := ImportImage(stream, '.tif');
+
+    CheckTrue(img.GetItemType = TypeInfo(Word));
+    CheckEquals(1000, PWord(img.Data + 2)^);
+    CheckEquals(65535, PWord(img.Data + img.WidthStep + 2)^);
+  finally
+    stream.Free;
+  end;
+end;
+
+procedure TImageIOTests.StreamFailure;
+var stream: TBytesStream;
+    img: IImage;
+begin
+  stream := TBytesStream.Create(TBytes.Create(1, 2, 3));
+  try
+    try
+      img := ImportImage(stream, '.tif');
+      Fail('Expected invalid TIFF');
+    except
+      on E: EInvalidGraphic do CheckTrue(img = nil);
+    end;
+
+    stream.Size := 0;
+    CheckEquals(Int64(0), stream.Size);
+  finally
+    stream.Free;
+  end;
+end;
+
+procedure TImageIOTests.UnsupportedStreamFormat;
+var stream: TMemoryStream;
+    img: IImage;
+begin
+  stream := TMemoryStream.Create;
+  try
+    img := TNDAImg<Byte>.Create(2, 2);
+
+    CheckTrue(ImportImage(stream, '.unknown') = nil);
+    CheckFalse(ExportImage(img, stream, '.tiff'));
+    CheckEquals(Int64(0), stream.Size);
+  finally
+    stream.Free;
+  end;
 end;
 
 initialization

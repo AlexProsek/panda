@@ -5,20 +5,14 @@ interface
 uses
     SysUtils
   , Math
-{$ifndef FPC}
-  , TestFramework
-{$else}
-  , fpcunit
-  , testutils
-  , testregistry
-{$endif}
+  , panda.Tests.NDATestCase
   , panda.Hashes
   , panda.NumsAP
   , panda.NumsLowLvl
   ;
 
 type
-  TSpookyHashTests = class(TTestCase)
+  TSpookyHashTests = class(TNDATestCase)
   protected const
     cHelloWorld: String = 'hello world';
   protected
@@ -219,9 +213,7 @@ begin
   for I := 0 to cBuffSize - 1 do begin
     buf[I] := I + 128;
     saw[I] := fSH.Hash32(buf, I, 0);
-    if saw[I] <> expected[I] then
-      Fail(Format('%d: saw 0x%.8x, expected 0x%.8x', [i, saw[i], expected[i]]));
-    ;
+    CheckEquals(expected[I], saw[I], IntToStr(I));
   end;
 end;
 

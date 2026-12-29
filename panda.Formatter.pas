@@ -5,10 +5,13 @@ interface
 uses
     panda.Intfs
   , panda.Arrays
-  , System.SysUtils
-  , System.TypInfo
-  , System.Math
-  , System.Generics.Collections
+  , SysUtils
+  , TypInfo
+  , Math
+  , Generics.Collections
+{$ifdef FPC}
+  , panda.Utils.Fpc.StrUtils
+{$endif}
   ;
 
 type
@@ -72,6 +75,7 @@ type
 
   TTokenTreeParser = class(TTokenParser)
   protected type
+    TNode = class;
     TNode = class(TObjectDictionary<Char, TNode>)
     protected
       fTokenID: Integer;
@@ -156,7 +160,11 @@ begin
   fItemDelim := ',';
   fArrBegin := '{';
   fArrEnd := '}';
+{$ifdef FPC}
+  fFmt := DefaultFormatSettings;
+{$else}
   fFmt := TFormatSettings.Create;
+{$endif}
   fFmt.DecimalSeparator := '.';
 end;
 
@@ -226,7 +234,7 @@ begin
 
   case ti^.Kind of
     tkInteger: begin
-      case ti^.TypeData^.OrdType of
+      case GetTypeData(ti)^.OrdType of
         otSByte:  Result := Format_Int8;
         otUByte:  Result := Format_UInt8;
         otSWord:  Result := Format_Int16;
@@ -237,7 +245,7 @@ begin
     end;
 
     tkFloat: begin
-      case ti^.TypeData^.FloatType of
+      case GetTypeData(ti)^.FloatType of
         ftSingle:   Result := Format_Real32;
         ftDouble:   Result := Format_Real64;
         ftExtended: Result := Format_Extended;
@@ -373,9 +381,11 @@ begin
 end;
 
 procedure TCharTokenParser.AddToken(const aStr: String; aTokenID: Integer);
+var ch: Char;
 begin
   Assert(Length(aStr) = 1);
-  fTokenMap.Add(aStr[1], aTokenID);
+  ch := aStr[1];
+  fTokenMap.Add(ch, aTokenID);
 end;
 
 function TCharTokenParser.Push(aChar: Char): Integer;

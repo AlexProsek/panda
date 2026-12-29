@@ -5,7 +5,7 @@ interface
 uses
     panda.Nums
   , panda.NumsQP
-  , System.Math
+  , Math
   ;
 
 {$I AsmDefs.inc}
@@ -337,7 +337,7 @@ asm
   jg @H
   movupd xmm0, [edx]
   movupd [eax], xmm0
-  ret
+  jmp @end
 @H: //Horner
   movddup xmm0, [eax]     // xmm0 <- (XRe, XRe)
   movddup xmm1, [eax + 8] // xmm1 <- (XIm, XIm)
@@ -358,6 +358,7 @@ asm
   jg @L
 
   movupd [eax], xmm2
+@end:
 end;
 {$elseif defined(ASMx64)}
 // RCX <- @X (@Result), RDX <- @Coeff[0], R8 <- N
@@ -366,7 +367,7 @@ asm
   jg @H
   movupd xmm0, [rdx]
   movupd [rcx], xmm0
-  ret
+  jmp @end
 @H: // Horner
   movddup xmm0, [rcx]     // xmm0 <- (XRe, XRe)
   movddup xmm1, [rcx + 8] // xmm1 <- (XIm, XIm)
@@ -387,6 +388,7 @@ asm
   jg @L
 
   movupd [rcx], xmm2
+@end:
 end;
 {$else}
 var b: TCmplx128;
@@ -462,7 +464,7 @@ class procedure TPolyF64.TrimZeros(var aValue: TArray<Double>; aEps: Double);
 var n: NativeInt;
 begin
   n := High(aValue);
-  while (n > 0) and System.Math.IsZero(aValue[n], aEps) do Dec(n);
+  while (n > 0) and Math.IsZero(aValue[n], aEps) do Dec(n);
   if n <> High(aValue) then SetLength(aValue, n + 1);
 end;
 
@@ -639,7 +641,7 @@ var I, count: NativeInt;
 begin
   count := Length(fCoeffs);
   for I := 0 to count - 1 do
-    if not System.Math.IsZero(fCoeffs[I], aEps) then exit(False);
+    if not Math.IsZero(fCoeffs[I], aEps) then exit(False);
   Result := True;
 end;
 
@@ -1084,7 +1086,7 @@ function TPolyC128.HasRealCoeffs(const aEps: Double): Boolean;
 var I: NativeInt;
 begin
   for I := 0 to High(fCoeffs) do
-    if not System.Math.IsZero(fCoeffs[I].Im, aEps) then exit(False);
+    if not Math.IsZero(fCoeffs[I].Im, aEps) then exit(False);
   Result := True;
 end;
 

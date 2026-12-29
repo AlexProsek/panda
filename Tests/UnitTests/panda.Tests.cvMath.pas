@@ -3,10 +3,9 @@ unit panda.Tests.cvMath;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.cvMath
-  , System.SysUtils
+  , SysUtils
   ;
 
 type

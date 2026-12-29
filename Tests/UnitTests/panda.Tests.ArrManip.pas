@@ -3,8 +3,7 @@ unit panda.Tests.ArrManip;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.ArrManip
   , panda.Nums

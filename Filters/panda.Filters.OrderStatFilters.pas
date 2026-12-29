@@ -8,9 +8,9 @@ uses
   , panda.Arrays
   , panda.ArrManip
   , panda.Sorting
-  , System.Math
+  , Math
   , System.Threading
-  , System.SysUtils
+  , SysUtils
   ;
 
 type

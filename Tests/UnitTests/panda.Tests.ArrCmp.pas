@@ -3,14 +3,13 @@ unit panda.Tests.ArrCmp;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.ArrCmp
   , panda.Arithmetic
   , panda.Tests.NDATestCase
-  , System.SysUtils
-  , System.Math
+  , SysUtils
+  , Math
   ;
 
 type
@@ -348,7 +347,7 @@ begin
   CheckEquals(3, R.GetItem([2]), 0);
   CheckEquals(99, base.GetItem([1]), 0);
 
-  ndaMax(Single(3), A, R);
+  ndaMax(3.0, A, R);
 
   CheckEquals(3, R.GetItem([0]), 0);
   CheckEquals(3, R.GetItem([1]), 0);

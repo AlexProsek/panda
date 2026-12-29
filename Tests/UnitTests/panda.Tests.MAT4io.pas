@@ -3,15 +3,14 @@ unit panda.Tests.MAT4io;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.Nums
   , panda.Arrays
   , panda.MAT4io
-  , System.SysUtils
-  , System.Classes
-  , System.TypInfo
+  , SysUtils
+  , Classes
+  , TypInfo
   ;
 
 type

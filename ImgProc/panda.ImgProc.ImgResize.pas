@@ -3,7 +3,7 @@ unit panda.ImgProc.ImgResize;
 interface
 
 uses
-    System.Math
+    Math
   , panda.Intfs
   , panda.Arrays
   , panda.ImgProc.Types
@@ -181,7 +181,7 @@ end;
 
 procedure RowBLInterp_UI8(pR1, pR2: PByte; dXY: PDouble; pDst: PByte; aDstW: NativeInt);
 {$if defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 const cOnes: array [0..1] of Double = (1.0, 1.0);
 // RCX <- pR1, RDX <- pR2, R8 <- @dXY, R9 <- pDst, [RBP + $30] <- aDstW
 asm
@@ -277,7 +277,7 @@ end;
 
 procedure RowBLInterp_RGB24(pR1, pR2: PByte; dXY: PDouble; pDst: PByte; aDstW: NativeInt);
 {$if defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 const cOnes: array [0..1] of Double = (1.0, 1.0);
       cBMask: UInt64 = $FF000000FF;
 // RCX <- pR1, RDX <- pR2, R8 <- @dXY, R9 <- pDst, [RBP + $30] <- aDstW

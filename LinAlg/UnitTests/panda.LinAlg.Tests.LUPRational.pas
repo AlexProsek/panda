@@ -4,7 +4,7 @@ interface
 
 uses
     panda.LinAlg.Base
-  , TestFramework
+  , panda.Tests.NDATestCase
   , panda.NumsAP
   , panda.Intfs
   , panda.Arrays
@@ -17,7 +17,7 @@ type
   TRVector = TArray<TRational>;
   TRMatrix = TArray<TRVector>;
 
-  TLUPDecompositionRationalTests = class(TTestCase)
+  TLUPDecompositionRationalTests = class(TNDATestCase)
   protected
     solver: TLUPDecompositionRational;
     function Matrix: TRMatrix;

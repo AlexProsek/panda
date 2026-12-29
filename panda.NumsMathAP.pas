@@ -204,11 +204,13 @@ function EvalE(aBinDigits: Integer): TReal;
 var pw: Integer;
 begin
   Assert(aBinDigits > 0);
+{$ifndef FPC}
   if aBinDigits <= 53 then begin
     Result.Init(Exp(1), aBinDigits);
     Result := Result.BinaryRoundTo(aBinDigits);
     exit;
   end;
+{$endif}
 
   pw := aBinDigits + W_BIT_COUNT;
   g_ELock.Acquire;

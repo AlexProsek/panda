@@ -7,9 +7,9 @@ uses
   , panda.NN
   , panda.NN.ImageEncoder
   , panda.Intfs
-  , System.Classes
-  , System.SysUtils
-  , System.Math
+  , Classes
+  , SysUtils
+  , Math
   ;
 
 type
@@ -68,7 +68,7 @@ implementation
 uses
     panda.Arrays
   , panda.ArrManip
-  , System.Generics.Collections
+  , Generics.Collections
   , System.JSON
   , System.Rtti
   ;

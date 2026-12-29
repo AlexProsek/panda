@@ -4,7 +4,6 @@ interface
 
 uses
     panda.LinAlg.Base
-  , TestFramework
   , panda.Intfs
   , panda.Nums
   , panda.NumsQP

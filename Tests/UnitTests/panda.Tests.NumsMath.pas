@@ -3,8 +3,8 @@ unit panda.Tests.NumsMath;
 interface
 
 uses
-    TestFramework
-  , System.Math
+    Math
+  , SysUtils
   , panda.Intfs
   , panda.Nums
   , panda.NumsMath
@@ -26,6 +26,8 @@ type
     procedure HyperbolicTinyAndLarge;
     procedure InverseRealCuts;
     procedure InverseTinyAndExtreme;
+    procedure SinSmallArg_F64;
+    procedure Sin_7PiDiv6;
     procedure SinCosNearRealAxis;
     procedure SinCosHyperbolicBranches;
     procedure TanComplex;
@@ -301,6 +303,27 @@ begin
   CheckSinCos(-20);
 
   CheckSinCos(700);
+end;
+
+
+procedure TNumsMathTests.SinSmallArg_F64;
+var I: Integer;
+begin
+  for I := 5 to 10 do
+    CheckEquals(System.Sin(Pi/I), dSin(Pi/I), dTol);
+end;
+
+procedure TNumsMathTests.Sin_7PiDiv6;
+var x, dx, s, s2: Double;
+begin
+  x := 7*Pi/6;
+  s := Sin(x);
+
+  dx := Double(x - cPiF128);
+  s2 := -dSin(dx);
+
+  CheckComponent(-0.5, s);
+  CheckComponent(-0.5, s2);
 end;
 
 // References: Wolfram Engine 14.3, N[f[SetPrecision[x,Infinity] +

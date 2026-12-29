@@ -14,6 +14,9 @@ uses
   , panda.Nums
   , panda.Intfs
   , panda.Consts
+{$ifdef FPC}
+  , panda.Utils.FPC.Compat
+{$endif}
   , panda.vCvt
   ;
 
@@ -492,6 +495,13 @@ type
     function CreateNew(const aShape: array of NativeInt): INDArray; override;
   end;
 
+  /// <summary>Copies a typed 2D array into independent dynamic rows using its actual strides.</summary>
+  TNDAArrayCopy<T> = record
+    /// <summary>Returns False for a different element type, rank, or an empty dimension.</summary>
+    /// <remarks>On success aValue owns new rows; managed elements use typed assignment. aArr is borrowed.</remarks>
+    class function TryAsDynArray2D(const aArr: INDArray; out aValue: TArray<TArray<T>>): Boolean; static;
+  end;
+
   TNDAUt = class
   public type
     TFuncUt<T> = record
@@ -499,12 +509,23 @@ type
     end;
 
     TOArray<T> = array of T;  // open array
+    {$ifdef FPC}
+    TOArray2D<T> = array of TArray<T>;
+    TOArray3D<T> = array of TArray<TArray<T>>;
+{$else}
     TOArray2D<T> = array of TOArray<T>;
     TOArray3D<T> = array of TOArray2D<T>;
+{$endif}
+  protected type
+    TTypePair = TPair<PTypeInfo, PTypeInfo>;
   protected class var
-    fConstrs: TDictionary<PTypeInfo, TNDAFactory>;
-    fCvtFuncs: TDictionary<TPair<PTypeInfo, PTypeInfo>, TIPProcVV>;
+    fConstrs: TObjectDictionary<PTypeInfo, TNDAFactory>;
+    fCvtFuncs: TDictionary<TTypePair, TIPProcVV>;
+{$ifdef FPC}
+  public
+{$else}
   protected
+{$endif}
     class function TryGetCvtFunc<T, U>(out aCvtFunc: TIPProcVV): Boolean; overload; static;
     class function TryGetCvtFunc(T, U: PTypeInfo; out aCvtFunc: TIPProcVV): Boolean; overload; static;
 
@@ -537,7 +558,7 @@ type
     class function Permute<T>(const aData: TArray<T>; const aIndices: array of Integer): TArray<T>;
     class procedure AdjustBuffer<T>(const aShape: TNDAShape; var aBuff: INDArray<T>); static;
 
-    class function _ToUntypedArrays<T>(const aArrs: array of INDArray<T>): TArray<INDArray>;
+    class function _ToUntypedArrays<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}): TArray<INDArray>;
   public
     class constructor Create;
     class destructor Destroy;
@@ -565,10 +586,11 @@ type
     class function AsArray<T>(const aItems: array of T; const aDims: array of NativeInt): INDArray<T>; overload; static;
     class function AsArray<T>(const aItems: array of T): INDArray<T>; overload; static;
     class function AsArray<T>(const aItems: TOArray2D<T>): INDArray<T>; overload; static;
-    class function AsArray<T>(const aItems: TOArray3D<T>): INDArray<T>; overload; static;
+    /// <remarks>FPC additionally accepts buffer alignment; the default preserves the one-argument call.</remarks>
+    class function AsArray<T>(const aItems: TOArray3D<T>{$ifdef FPC}; aAlignment: Integer = 0{$endif}): INDArray<T>; overload; static;
     class function Scalar<T>(const aValue: T): INDScalar<T>; static; inline;
     class function TryAsScalar<T>(const aArr: INDArray; out aValue: T): Boolean; static;
-    class function TryAsScalars<T>(const aArrs: array of INDArray<T>; out aValues: TArray<T>): Boolean; static;
+    class function TryAsScalars<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}; out aValues: TArray<T>): Boolean; static;
     class function TryAsDynArray<T>(const aArr: INDArray; out aValue: TArray<T>): Boolean; static;
     class function TryAsDynArray2D<T>(const aArr: INDArray; out aValue: TArray<TArray<T>>): Boolean; static;
     class function TryAsDynArray3D<T>(const aArr: INDArray; out aValue: TArray<TArray<TArray<T>>>): Boolean; static;
@@ -581,6 +603,7 @@ type
     class procedure Map<T, U, V>(const L: INDArray<T>; const R: U; var aRes: INDArray<V>; aRFnc: TIPProcVV); overload; static; inline;
     class procedure Map<T, U, V>(const L: T; const R: INDArray<U>; var aRes: INDArray<V>; aLFnc: TIPProcVV); overload; static; inline;
     class procedure Map<T, U, V>(const L: INDArray<T>; const R: INDArray<U>; var aRes: INDArray<V>; aLFnc, aRFnc: TIPProcVV); overload; static;
+    class procedure MapFuncResult<V>(const L, R: INDArray; var aRes: INDArray<V>; aFnc: TFuncVV); static;
     class procedure Map<T, U, V>(const L: INDArray<T>; const R: U; var aRes: INDArray<V>; aFnc: TFuncVV); overload; static; inline;
     class procedure Map<T, U, V>(const L: T; const R: INDArray<U>; var aRes: INDArray<V>; aFnc: TFuncVV); overload; static; inline;
     class procedure Map<T, U, V>(const L: INDArray<T>; const R: INDArray<U>; var aRes: INDArray<V>; aFnc: TFuncVV); overload; static;
@@ -763,7 +786,11 @@ begin
   if count = 0 then exit(False);
   SetLength(tmp, count);
   Move(aAxes[0], tmp[0], count * SizeOf(Integer));
+{$ifdef FPC}
+  TArrayHelper<Integer>.Sort(tmp);
+{$else}
   TArray.Sort<Integer>(tmp);
+{$endif}
   for I := 0 to count - 1 do
     if tmp[I] <> I then exit(False);
   Result := True;
@@ -2027,7 +2054,9 @@ var its: TNDIndexTypes;
     it1: TNDASliceItChain;
     it2: TNDASliceIt;
     s: TNDAShape;
+    fillFunc: TIPProcVV;
 begin
+  fillFunc := TNDAUt.TFuncUt<T>.FillR;
   NDITypes(aIdx, its);
   if nditSet in its then begin
     s := GetPartShape(Self, aIdx);
@@ -2037,7 +2066,7 @@ begin
     try
       while it1.MoveNext do begin
         it2.MoveNext;
-        TNDAUt.MapR(it2.CurrentSlice, it1.CurrentSlice, TNDAUt.TFuncUt<T>.FillR);
+        TNDAUt.MapR(it2.CurrentSlice, it1.CurrentSlice, fillFunc);
       end;
     finally
       it1.Free;
@@ -3135,7 +3164,7 @@ end;
 
 class constructor TNDAUt.Create;
 begin
-  fCvtFuncs := TDictionary<TPair<PTypeInfo, PTypeInfo>, TIPProcVV>.Create;
+  fCvtFuncs := TDictionary<TTypePair, TIPProcVV>.Create;
 
 
   AddCvtFunc<Byte, Integer>(cvt_UI8I32);
@@ -3185,9 +3214,9 @@ begin
 end;
 
 class function TNDAUt.TryGetCvtFunc(T, U: PTypeInfo; out aCvtFunc: TIPProcVV): Boolean;
-var p: TPair<PTypeInfo, PTypeInfo>;
+var p: TTypePair;
 begin
-  p.Create(T, U);
+  p := TTypePair.Create(T, U);
   Result := fCvtFuncs.TryGetValue(p, aCvtFunc);
 end;
 
@@ -3201,9 +3230,9 @@ begin
 end;
 
 class procedure TNDAUt.AddCvtFunc<T, U>(aFunc: TIPProcVV);
-var p: TPair<PTypeInfo, PTypeInfo>;
+var p: TTypePair;
 begin
-  p.Create(TypeInfo(T), TypeInfo(U));
+  p := TTypePair.Create(TypeInfo(T), TypeInfo(U));
   fCvtFuncs.AddOrSetValue(p, aFunc);
 end;
 
@@ -3288,7 +3317,7 @@ end;
 class function TNDAUt.Identity<T>(aN: Integer): INDArray<T>;
 var ti: PTypeInfo;
 begin
-  Result := Empty<T>([aN, aN]);
+  Result := TNDAUt.Empty<T>([aN, aN]);
   Fill<T>(Result, Default(T));
   ti := TypeInfo(T);
   case ti^.Kind of
@@ -3366,7 +3395,7 @@ begin
   end;
 end;
 
-class function TNDAUt.AsArray<T>(const aItems: TOArray3D<T>): INDArray<T>;
+class function TNDAUt.AsArray<T>(const aItems: TOArray3D<T>{$ifdef FPC}; aAlignment: Integer{$endif}): INDArray<T>;
 var I, J, w, h, d, ws: NativeInt;
     m: TOArray2D<T>;
     pRes: PByte;
@@ -3376,7 +3405,7 @@ begin
   h := Length(aItems[0]);
   Assert(h > 0);
   w := Length(aItems[0][0]);
-  Result := TNDABuffer<T>.Create([d, h, w]);
+  Result := TNDABuffer<T>.Create([d, h, w]{$ifdef FPC}, aAlignment{$endif});
   pRes := Result.Data;
   ws := Result.Strides[1];
   for I := 0 to d - 1 do begin
@@ -3401,7 +3430,7 @@ begin
   if Result then aValue := TNDA<T>.PT(aArr.Data)^;
 end;
 
-class function TNDAUt.TryAsScalars<T>(const aArrs: array of INDArray<T>; out aValues: TArray<T>): Boolean;
+class function TNDAUt.TryAsScalars<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}; out aValues: TArray<T>): Boolean;
 var I: NativeInt;
 begin
   SetLength(aValues, Length(aArrs));
@@ -3438,6 +3467,11 @@ begin
 end;
 
 class function TNDAUt.TryAsDynArray2D<T>(const aArr: INDArray; out aValue: TArray<TArray<T>>): Boolean;
+begin
+  Result := TNDAArrayCopy<T>.TryAsDynArray2D(aArr, aValue);
+end;
+
+class function TNDAArrayCopy<T>.TryAsDynArray2D(const aArr: INDArray; out aValue: TArray<TArray<T>>): Boolean;
 var I, J, w, h, ws, stepRow, stepCol: NativeInt;
     shape: TArray<NativeInt>;
     row: TArray<T>;
@@ -3455,7 +3489,7 @@ begin
   if CContiguousQ(aArr) then begin
     ws := w * SizeOf(T);
     for I := 0 to h - 1 do begin
-      Copy<T>(p, PByte(aValue[I]), w);
+      TNDAUt.Copy<T>(p, PByte(aValue[I]), w);
       Inc(p, ws);
     end;
   end else begin
@@ -3476,16 +3510,34 @@ begin
 end;
 
 class function TNDAUt.TryAsDynArray3D<T>(const aArr: INDArray; out aValue: TArray<TArray<TArray<T>>>): Boolean;
-var arr: INDArray<T>;
-    I: NativeInt;
+var shape, strides: TNDAShape;
+    z, y, x: NativeInt;
+    pPlane, pRow, p: PByte;
 begin
   if not (SameQ(aArr.GetItemType, TypeInfo(T)) and (aArr.NDim = 3)) then exit(False);
 
-  arr := (aArr as INDArray<T>);
-  SetLength(aValue, arr.Shape[0]);
-  for I := 0 to High(aValue) do
-    if not TryAsDynArray2D<T>(arr[[NDI(I)]], aValue[I]) then exit(False);
-
+  shape := aArr.Shape;
+  strides := aArr.Strides;
+  SetLength(aValue, shape[0], shape[1], shape[2]);
+  pPlane := aArr.Data;
+  z := 0;
+  while z < shape[0] do begin
+    pRow := pPlane;
+    y := 0;
+    while y < shape[1] do begin
+      p := pRow;
+      x := 0;
+      while x < shape[2] do begin
+        aValue[z, y, x] := TNDA<T>.PT(p)^;
+        Inc(p, strides[2]);
+        Inc(x);
+      end;
+      Inc(pRow, strides[1]);
+      Inc(y);
+    end;
+    Inc(pPlane, strides[0]);
+    Inc(z);
+  end;
   Result := True;
 end;
 
@@ -3531,16 +3583,26 @@ begin
 end;
 
 class procedure TNDAUt.Fill<T>(const aArr: INDArray<T>; const aValue: T);
+var fillFunc: TIPProcVV;
 begin
-  MapR(aArr, @aValue, TFuncUt<T>.FillR);
+  fillFunc := TFuncUt<T>.FillR;
+  MapR(aArr, @aValue, fillFunc);
 end;
 
 class procedure TNDAUt.Fill<T>(const aArr: INDArray<T>; const aValue: INDArray<T>);
+var fillFunc: TIPProcVV;
+    dimDifference: Integer;
+    indices: INDIndexSeq;
+    value: INDArray<T>;
 begin
-  if aValue.NDim > aArr.NDim then
-    MapR(aArr, aValue[NDIIntSeq(aValue.NDim - aArr.NDim)], TFuncUt<T>.FillR)
-  else
-    MapR(aArr, aValue, TFuncUt<T>.FillR);
+  fillFunc := TFuncUt<T>.FillR;
+  dimDifference := aValue.NDim - aArr.NDim;
+  value := aValue;
+  if dimDifference > 0 then begin
+    indices := NDIIntSeq(dimDifference);
+    value := aValue.GetPart(indices);
+  end;
+  MapR(INDArray(aArr), INDArray(value), fillFunc);
 end;
 
 class procedure TNDAUt.MapR(const L: INDArray; pR: PByte; aRFnc: TIPProcVV);
@@ -4102,7 +4164,7 @@ class procedure TNDAUt.Map<T, U, V>(const L: INDArray<T>; const R: U;
 var s: INDArray<U>;
 begin
   s := Scalar<U>(R);
-  Map<T, U, V>(L, s, aRes, aFnc);
+  MapFuncResult<V>(L, s, aRes, aFnc);
 end;
 
 class procedure TNDAUt.Map<T, U, V>(const L: T; const R: INDArray<U>;
@@ -4110,16 +4172,24 @@ class procedure TNDAUt.Map<T, U, V>(const L: T; const R: INDArray<U>;
 var s: INDArray<T>;
 begin
   s := Scalar<T>(L);
-  Map<T, U, V>(s, R, aRes, aFnc);
+  MapFuncResult<V>(s, R, aRes, aFnc);
 end;
 
 class procedure TNDAUt.Map<T, U, V>(const L: INDArray<T>; const R: INDArray<U>;
   var aRes: INDArray<V>; aFnc: TFuncVV);
 begin
+  MapFuncResult<V>(L, R, aRes, aFnc);
+end;
+
+class procedure TNDAUt.MapFuncResult<V>(const L, R: INDArray;
+  var aRes: INDArray<V>; aFnc: TFuncVV);
+var shape: TNDAShape;
+begin
   if L.NDim >= R.NDim then
-    AdjustBuffer<V>(L.Shape, aRes)
+    shape := L.Shape
   else
-    AdjustBuffer<V>(R.Shape, aRes);
+    shape := R.Shape;
+  AdjustBuffer<V>(shape, aRes);
   MapF(L, R, aRes, aFnc);
 end;
 
@@ -4192,14 +4262,14 @@ begin
     else begin
       aRes := (aArr as INDArray<T>);
       if aForceCopy then
-        aRes := Copy<T>(aRes);
+        aRes := TNDAUt.Copy<T>(aRes);
     end;
     exit(True);
   end;
 
   if TryGetCvtFunc(aArr.GetItemType, TypeInfo(T), cvtFunc) then begin
     if not Assigned(aRes) then
-      aRes := Empty<T>(aArr.Shape);
+      aRes := TNDAUt.Empty<T>(aArr.Shape);
     MapSS(aArr, aRes, cvtFunc);
     exit(True);
   end;
@@ -4217,7 +4287,7 @@ end;
 class function TNDAUt.AsType<T>(const aArr: INDArray; aForceCopy: Boolean): INDArray<T>;
 begin
   Result := nil;
-  if not TryAsType<T>(aArr, Result, aForceCopy) then
+  if not (TryAsType<T>(aArr, Result, aForceCopy)) then
     raise ENotImplemented.CreateFmt('TNDAUt.AsType<%s>() is not implemented yet.',
       [GetTypeName(TypeInfo(T))]
     );
@@ -4230,7 +4300,7 @@ begin
   count := Length(aArrays);
   SetLength(Result, count);
   for I := 0 to count - 1 do
-    if not TryAsType<T>(aArrays[I], Result[I], aForceCopy) then
+    if not (TryAsType<T>(aArrays[I], Result[I], aForceCopy)) then
       raise ENDACastError.Create('Invalid cast');
 end;
 
@@ -4239,14 +4309,16 @@ begin
   if CContiguousQ(aArr) then
     Result := aArr
   else
-    Result := Copy<T>(aArr);
+    Result := TNDAUt.Copy<T>(aArr);
 end;
 
 class function TNDAUt.View<T>(const aArr: INDArray): INDArray<T>;
+var itemSize: Integer;
 begin
+  itemSize := SizeOf(T);
   if
-    ((aArr.ItemSize mod SizeOf(T)) = 0) or
-    ((SizeOf(T) mod aArr.ItemSize) = 0)
+    ((aArr.ItemSize mod itemSize) = 0) or
+    ((itemSize mod aArr.ItemSize) = 0)
   then begin
     Result := TNDArrayReinterpretWrapper<T>.Create(aArr);
     exit;
@@ -4265,15 +4337,17 @@ begin
 end;
 
 class procedure TNDAUt.AdjustBuffer<T>(const aShape: TNDAShape; var aBuff: INDArray<T>);
+var shape: TNDAShape;
 begin
   if Assigned(aBuff) then begin
-    if SameQ(aShape, aBuff.Shape) then exit;
+    shape := aBuff.Shape;
+    if SameQ(aShape, shape) then exit;
     raise ENDAShapeError.Create('Buffer size doesn''t match.');
   end;
-  aBuff := Empty<T>(aShape);
+  aBuff := TNDAUt.Empty<T>(aShape);
 end;
 
-class function TNDAUt._ToUntypedArrays<T>(const aArrs: array of INDArray<T>): TArray<INDArray>;
+class function TNDAUt._ToUntypedArrays<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}): TArray<INDArray>;
 var I: NativeInt;
 begin
   SetLength(Result, Length(aArrs));

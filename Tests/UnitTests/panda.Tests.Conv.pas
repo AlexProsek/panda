@@ -3,8 +3,7 @@ unit panda.Tests.Conv;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.Conv
   , panda.Math

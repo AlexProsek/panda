@@ -7,8 +7,8 @@ uses
   , panda.Arrays
   , panda.NN
   , panda.Nums
-  , System.Math
-  , System.SysUtils
+  , Math
+  , SysUtils
   ;
 
 {$I AsmDefs.inc}

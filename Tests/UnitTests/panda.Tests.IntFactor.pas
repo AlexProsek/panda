@@ -3,8 +3,7 @@ unit panda.Tests.IntFactor;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.IntFactor
   , panda.NumsQP

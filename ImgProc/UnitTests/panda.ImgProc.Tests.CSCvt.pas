@@ -3,8 +3,7 @@ unit panda.ImgProc.Tests.CSCvt;
 interface
 
 uses
-    TestFramework
-  , Math
+    Math
   , SysUtils
   , panda.Intfs
   , panda.Arrays

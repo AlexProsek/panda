@@ -6,14 +6,22 @@ uses
     panda.Intfs
   , panda.Arrays
   , panda.Nums
-  , System.TypInfo
-  , System.Math
-  , System.SysUtils
+  , TypInfo
+  , Math
+  , SysUtils
   ;
 
 {$I AsmDefs.inc}
 
 type
+  TNDAManTyped<T> = record
+    class function Concat(const aArrs: array of INDArray<T>; aAxis: Integer): INDArray<T>; static;
+    class function InsertScalars(const aArr: INDArray<T>; const aItems: array of T;
+      const aPos: array of NativeInt): INDArray<T>; static;
+    class function InsertArrays(const aArr: INDArray<T>; const aItems: array of INDArray<T>;
+      const aPos: array of NativeInt; aAxis: Integer): INDArray<T>; static;
+  end;
+
   TNDAMan = class(TNDAUt)
   public const
     UNSUPPORTED_TYPE      = -1;
@@ -41,13 +49,13 @@ type
     class function TransposedView<T>(const aArr: INDArray<T>; const aAxes: TArray<Integer> = nil): INDArray<T>; static;
 
     /// <summary>
-    ///   <c>Flip<T>(aArr, axis)</c> reverses the order of elements in an array along the given axis.
+    ///   <c>TNDAMan.Flip<T>(aArr, axis)</c> reverses the order of elements in an array along the given axis.
     /// </summary>
     class function Flip<T>(const aArr: INDArray<T>; aAxis: Integer = 0): INDArray<T>; overload; static;
     class function Flip<T>(const aArr: INDArray<T>; aAxes: array of Integer): INDArray<T>; overload; static;
     class function FlipAll<T>(const aArr: INDArray<T>): INDArray<T>; static;
 
-    class function Concat<T>(const aArrs: array of INDArray<T>; aAxis: Integer = 0): INDArray<T>; static;
+    class function Concat<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}; aAxis: Integer = 0): INDArray<T>; static;
 
     class function Append<T>(const aArr: INDArray<T>; const aValue: T): INDArray<T>; overload; static;
     class function Append<T>(const aArr, aItem: INDArray<T>; aAxis: Integer = 0): INDArray<T>; overload; static; inline;
@@ -58,7 +66,7 @@ type
     class function Insert<T>(const aArr: INDArray<T>; const aItem: T; aPos: NativeInt): INDArray<T>; overload; static; inline;
     class function Insert<T>(const aArr: INDArray<T>; const aItems: array of T; const aPos: array of NativeInt): INDArray<T>; overload; static;
     class function Insert<T>(const aArr, aItem: INDArray<T>; aPos: NativeInt; aAxis: Integer = 0): INDArray<T>; overload; static; inline;
-    class function Insert<T>(const aArr: INDArray<T>; const aItems: array of INDArray<T>;
+    class function Insert<T>(const aArr: INDArray<T>; const aItems: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif};
       const aPos: array of NativeInt; aAxis: Integer = 0): INDArray<T>; overload; static;
 
     // Riffle[{e0, e1, ...}, x] gives {e0, x, e1, x, ...}
@@ -275,8 +283,8 @@ procedure Tr4x4_8B(pSrc, pDst: PByte; aSrcStep, aDstStep: NativeInt);
 asm
 {$ifdef AVX}
   sub rsp, 40
-  movdqa [rsp], xmm6
-  movdqa [rsp + 16], xmm7
+  movdqu [rsp], xmm6
+  movdqu [rsp + 16], xmm7
 
   // ---- Load rows into YMM registers ----
 
@@ -313,8 +321,8 @@ asm
 
   vzeroupper
 
-  movdqa xmm7, [rsp + 16]
-  movdqa xmm6, [rsp]
+  movdqu xmm7, [rsp + 16]
+  movdqu xmm6, [rsp]
   add rsp, 40
 {$else}
   lea r10, [rcx + 16]   // r10 <- @src[0,2]
@@ -771,10 +779,10 @@ procedure Tr8x8_1B(pSrc, pDst: PByte; aSrcStep, aDstStep: NativeInt);
 {$if defined(ASMx64)}
 // RCX <- pSrc, RDX <- pDst, R8 <- aSrcStep, R9 <- aDstStep
 asm
-  push rdi
-  sub rsp, 32
-  movdqa [rsp], xmm6
-  movdqa [rsp + 16], xmm7
+  sub rsp, 40
+  movdqu [rsp], xmm6
+  movdqu [rsp + 16], xmm7
+  mov [rsp + 32], rdi
 
   // load 8 rows
   movq xmm0,[rcx]
@@ -837,10 +845,10 @@ asm
   psrldq xmm6,8
   movq [rdi + r9],xmm6
 
-  movdqa xmm6, [rsp]
-  movdqa xmm7, [rsp + 16]
-  add rsp, 32
-  pop rdi
+  movdqu xmm6, [rsp]
+  movdqu xmm7, [rsp + 16]
+  mov rdi, [rsp + 32]
+  add rsp, 40
 end;
 {$else}
 var I: Integer;
@@ -920,7 +928,7 @@ begin
   with aArr.GetItemType^ do begin
     case Kind of
       tkInteger:
-        case TypeData^.OrdType of
+        case GetTypeData(aArr.GetItemType)^.OrdType of
           otSByte: Result := (aArr as INDArray<Int8>)[aIdx];
           otUByte: Result := (aArr as INDArray<UInt8>)[aIdx];
           otSWord: Result := (aArr as INDArray<Int16>)[aIdx];
@@ -932,7 +940,7 @@ begin
         end;
 
       tkFloat:
-        case TypeData^.FloatType of
+        case GetTypeData(aArr.GetItemType)^.FloatType of
           ftSingle:   Result := (aArr as INDArray<Single>)[aIdx];
           ftDouble:   Result := (aArr as INDArray<Double>)[aIdx];
         else
@@ -940,7 +948,7 @@ begin
         end;
 
       tkInt64:
-        if TypeData^.MinInt64Value = 0 then
+        if GetTypeData(aArr.GetItemType)^.MinInt64Value = 0 then
           Result := (aArr as INDArray<UInt64>)[aIdx]
         else
           Result := (aArr as INDArray<Int64>)[aIdx];
@@ -965,14 +973,14 @@ begin
   with aArr.GetItemType^ do begin
     case Kind of
       tkInteger:
-        case TypeData^.OrdType of
+        case GetTypeData(aArr.GetItemType)^.OrdType of
           otSByte, otUByte: (aArr as INDArray<Byte>)[aIdx] := (val as INDArray<Byte>);
           otSWord, otUWord: (aArr as INDArray<Word>)[aIdx] := (val as INDArray<Word>);
           otSLong, otULong: (aArr as INDArray<Integer>)[aIdx] := (val as INDArray<Integer>);
         end;
 
       tkFloat:
-        case TypeData^.FloatType of
+        case GetTypeData(aArr.GetItemType)^.FloatType of
           ftSingle: (aArr as INDArray<Single>)[aIdx] := (val as INDArray<Single>);
           ftDouble: (aArr as INDArray<Double>)[aIdx] := (val as INDArray<Double>);
         end;
@@ -990,7 +998,7 @@ end;
 class function TNDAMan.Flatten<T>(const aArr: INDArray<T>): INDArray<T>;
 begin
   Result := TNDABuffer<T>.Create([aArr.Size]);
-  Copy<T>(aArr, Result.Data);
+  TNDAUt.Copy<T>(aArr, Result.Data);
 end;
 
 class procedure TNDAMan._MatCpy<T>(const aSrc, aDst: TMatSpec);
@@ -1137,24 +1145,37 @@ begin
 end;
 
 class function TNDAMan.Transpose<T>(const aArr: INDArray<T>): INDArray<T>;
+var axes: TArray<Integer>;
+    dimensions: Integer;
+    shape: TNDAShape;
 begin
-  Result := Transpose<T>(aArr, TDynAUt.Range_I32(aArr.NDim - 1, 0, -1));
+  dimensions := aArr.NDim;
+  axes := TDynAUt.Range_I32(dimensions - 1, 0, -1);
+  shape := aArr.Shape;
+  shape := TNDAUt.Permute<NativeInt>(shape, axes);
+  Result := TNDABuffer<T>.Create(shape);
+  _Tr<T>(aArr, Result, axes);
 end;
 
 class function TNDAMan.Transpose<T>(const aArr: INDArray<T>; const aAxes: TArray<Integer>): INDArray<T>;
+var shape: TNDAShape;
 begin
-  Result := TNDABuffer<T>.Create(Permute<NativeInt>(aArr.Shape, aAxes));
+  shape := aArr.Shape;
+  shape := TNDAUt.Permute<NativeInt>(shape, aAxes);
+  Result := TNDABuffer<T>.Create(shape);
   _Tr<T>(aArr, Result, aAxes);
 end;
 
 class procedure TNDAMan.Transpose<T>(const aSrc, aDst: INDArray<T>; const aAxes: TArray<Integer>);
-var shape: TArray<NativeInt>;
+var shape, dstShape: TArray<NativeInt>;
 const sErrMsg = 'Transpose error: output array shape doesn''t match.';
 begin
   if aSrc.NDim <> aDst.NDim then
     raise ENDAShapeError.Create(sErrMsg);
-  shape := Permute<NativeInt>(aSrc.Shape, aAxes);
-  if not SameQ(shape, aDst.Shape) then
+  shape := aSrc.Shape;
+  shape := TNDAUt.Permute<NativeInt>(shape, aAxes);
+  dstShape := aDst.Shape;
+  if not SameQ(shape, dstShape) then
     raise ENDAShapeError.Create(sErrMsg);
 
   _Tr<T>(aSrc, aDst, aAxes);
@@ -1175,19 +1196,21 @@ class function TNDAMan.FlippedAxesIdx(aDim: Integer; const aAxes: array of Integ
 var I: Integer;
 begin
   SetLength(Result, aDim);
-  for I := 0 to High(Result) do
+  I := 0;
+  while I < Length(Result) do begin
     Result[I] := TNDSpanIdx.Create(0, -1, 1);
-  for I := 0 to High(aAxes) do
-    with TNDSpanIdx(Result[aAxes[I]]) do begin
-      Low := -1;
-      High := 0;
-      Step := -1;
-    end;
+    Inc(I);
+  end;
+  I := 0;
+  while I < Length(aAxes) do begin
+    Result[aAxes[I]] := TNDSpanIdx.Create(-1, 0, -1);
+    Inc(I);
+  end;
 end;
 
 class function TNDAMan.Flip<T>(const aArr: INDArray<T>; aAxis: Integer = 0): INDArray<T>;
 begin
-  Result := Flip<T>(aArr, [aAxis]);
+  Result := TNDAMan.Flip<T>(aArr, [aAxis]);
 end;
 
 class function TNDAMan.Flip<T>(const aArr: INDArray<T>; aAxes: array of Integer): INDArray<T>;
@@ -1198,8 +1221,12 @@ begin
 end;
 
 class function TNDAMan.FlipAll<T>(const aArr: INDArray<T>): INDArray<T>;
+var axes: TArray<Integer>;
+    lastAxis: Integer;
 begin
-  Result := Flip<T>(aArr, TDynAUt.Range_I32(0, aArr.NDim - 1));
+  lastAxis := aArr.NDim - 1;
+  axes := TDynAUt.Range_I32(0, lastAxis);
+  Result := TNDAMan.Flip<T>(aArr, axes);
 end;
 
 {$region 'Concatenation functions'}
@@ -1214,7 +1241,7 @@ begin
   if arrCnt = 0 then
     raise ENDAValueError.Create('Need at least one array to concatenate.');
 
-  Result := System.Copy(aArrs[0].Shape);
+  Result := {$ifdef FPC}Copy{$else}System.Copy{$endif}(aArrs[0].Shape);
   nDim := Length(Result);
   if (aAxis < 0) or (nDim <= aAxis) then
     raise ENDAIndexError.Create('Axis index is out of range for concatenation.');
@@ -1242,12 +1269,19 @@ begin
   end;
 end;
 
-class function TNDAMan.Concat<T>(const aArrs: array of INDArray<T>; aAxis: Integer): INDArray<T>;
+class function TNDAManTyped<T>.Concat(const aArrs: array of INDArray<T>; aAxis: Integer): INDArray<T>;
 var I, J, K: NativeInt;
     shRes, ao: TNDAShape;
     seq: INDIndexSeq;
+    arrays: TArray<INDArray>;
 begin
-  shRes := _GetConcatShape(_ToUntypedArrays<T>(aArrs), aAxis, ao);
+  SetLength(arrays, Length(aArrs));
+  I := 0;
+  while I < Length(aArrs) do begin
+    arrays[I] := aArrs[I];
+    Inc(I);
+  end;
+  shRes := TNDAMan._GetConcatShape(arrays, aAxis, ao);
   Result := TNDABuffer<T>.Create(shRes);
   seq := NDIAllSeq(Length(shRes));
   J := 0;
@@ -1257,6 +1291,11 @@ begin
     Result[seq] := aArrs[I];
     J := K;
   end;
+end;
+
+class function TNDAMan.Concat<T>(const aArrs: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif}; aAxis: Integer): INDArray<T>;
+begin
+  Result := TNDAManTyped<T>.Concat(aArrs, aAxis);
 end;
 
 class function TNDAMan.Append<T>(const aArr: INDArray<T>; const aValue: T): INDArray<T>;
@@ -1272,11 +1311,18 @@ begin
 end;
 
 class function TNDAMan.Append<T>(const aArr, aItem: INDArray<T>; aAxis: Integer = 0): INDArray<T>;
+var arrays: TArray<INDArray<T>>;
+    value: T;
 begin
-  if ScalarQ(aItem) then
-    Result := Append<T>(aArr, TNDA<T>.PT(aItem.Data)^)
-  else
-    Result := Concat<T>([aArr, aItem], aAxis);
+  if ScalarQ(aItem) then begin
+    value := TNDA<T>.PT(aItem.Data)^;
+    Result := TNDAMan.Append<T>(aArr, value);
+  end else begin
+    SetLength(arrays, 2);
+    arrays[0] := aArr;
+    arrays[1] := aItem;
+    Result := TNDAManTyped<T>.Concat(arrays, aAxis);
+  end;
 end;
 
 class function TNDAMan.Prepend<T>(const aArr: INDArray<T>; const aValue: T): INDArray<T>;
@@ -1292,22 +1338,30 @@ begin
 end;
 
 class function TNDAMan.Prepend<T>(const aArr, aItem: INDArray<T>; aAxis: Integer = 0): INDArray<T>;
+var arrays: TArray<INDArray<T>>;
+    value: T;
 begin
-  if ScalarQ(aItem) then
-    Result := Prepend<T>(aArr, TNDA<T>.PT(aItem.Data)^)
-  else
-    Result := Concat<T>([aItem, aArr], aAxis);
+  if ScalarQ(aItem) then begin
+    value := TNDA<T>.PT(aItem.Data)^;
+    Result := TNDAMan.Prepend<T>(aArr, value);
+  end else begin
+    SetLength(arrays, 2);
+    arrays[0] := aItem;
+    arrays[1] := aArr;
+    Result := TNDAManTyped<T>.Concat(arrays, aAxis);
+  end;
 end;
 
 class function TNDAMan.Insert<T>(const aArr: INDArray<T>; const aItem: T; aPos: NativeInt): INDArray<T>;
 begin
-  Result := Insert<T>(aArr, [aItem], [aPos]);
+  Result := TNDAManTyped<T>.InsertScalars(aArr, [aItem], [aPos]);
 end;
 
-class function TNDAMan.Insert<T>(const aArr: INDArray<T>; const aItems: array of T;
+class function TNDAManTyped<T>.InsertScalars(const aArr: INDArray<T>; const aItems: array of T;
   const aPos: array of NativeInt): INDArray<T>;
 var I, I0, I1, count, len: NativeInt;
     items: TArray<TIndexedValue<T>>;
+    sorter: TMergeSort<TIndexedValue<T>>;
     v: TNDAVecItems<T>;
 begin
   if aArr.NDim <> 1 then
@@ -1326,7 +1380,8 @@ begin
   SetLength(items, count);
   for I := 0 to count - 1 do
     items[I].Init((aPos[I] + len) mod len, aItems[I]);
-  TDynAUt.MergeSortIndexedValuesByIndex<T>(items);
+  sorter.Init(TIndexedValueIndexComparer<T>.Create);
+  items := sorter.Sort(items);
   v := Result;
   I0 := 0;
   for I := 0 to count - 1 do with items[I] do begin
@@ -1341,22 +1396,44 @@ begin
     Result[[NDISpan(I0 + count, I1 + count)]] := aArr[[NDISpan(I0, I1)]];
 end;
 
-class function TNDAMan.Insert<T>(const aArr, aItem: INDArray<T>; aPos: NativeInt; aAxis: Integer): INDArray<T>;
+class function TNDAMan.Insert<T>(const aArr: INDArray<T>; const aItems: array of T;
+  const aPos: array of NativeInt): INDArray<T>;
 begin
-  Result := Insert<T>(aArr, [aItem], [aPos], aAxis);
+  Result := TNDAManTyped<T>.InsertScalars(aArr, aItems, aPos);
 end;
 
-class function TNDAMan.Insert<T>(const aArr: INDArray<T>; const aItems: array of INDArray<T>;
+class function TNDAMan.Insert<T>(const aArr, aItem: INDArray<T>; aPos: NativeInt; aAxis: Integer): INDArray<T>;
+var items: TArray<INDArray<T>>;
+begin
+  SetLength(items, 1);
+  items[0] := aItem;
+  Result := TNDAManTyped<T>.InsertArrays(aArr, items, [aPos], aAxis);
+end;
+
+class function TNDAManTyped<T>.InsertArrays(const aArr: INDArray<T>; const aItems: array of INDArray<T>;
   const aPos: array of NativeInt; aAxis: Integer): INDArray<T>;
+type
+  TArrayValue = INDArray<T>;
+  TIndexComparer = TIndexedValueIndexComparer<TArrayValue>;
 var I, I0, I1, count, len: NativeInt;
     items: TArray<TIndexedValue<INDArray<T>>>;
+    sorter: TMergeSort<TIndexedValue<INDArray<T>>>;
     srcIdx, dstIdx: INDIndexSeq;
     sh: TNDAShape;
     vals: TArray<T>;
 begin
-  if (aArr.NDim = 1) and TNDAUt.TryAsScalars<T>(aItems, vals) then begin
-    Result := Insert<T>(aArr, vals, aPos);
-    exit;
+  if aArr.NDim = 1 then begin
+    SetLength(vals, Length(aItems));
+    I := 0;
+    while I < Length(aItems) do begin
+      if not ScalarQ(aItems[I]) then break;
+      vals[I] := TNDA<T>.PT(aItems[I].Data)^;
+      Inc(I);
+    end;
+    if I = Length(aItems) then begin
+      Result := TNDAManTyped<T>.InsertScalars(aArr, vals, aPos);
+      exit;
+    end;
   end;
 
   count := Length(aItems);
@@ -1367,14 +1444,15 @@ begin
 
   if count = 0 then exit(aArr);
 
-  sh := System.Copy(aArr.Shape);
+  sh := {$ifdef FPC}Copy{$else}System.Copy{$endif}(aArr.Shape);
   len := sh[aAxis];
   sh[aAxis] := len + count;
   Result := TNDABuffer<T>.Create(sh);
   SetLength(items, count);
   for I := 0 to count - 1 do
     items[I].Init((aPos[I] + len) mod len, aItems[I]);
-  TDynAUt.MergeSortIndexedValuesByIndex<INDArray<T>>(items);
+  sorter.Init(TIndexComparer.Create);
+  items := sorter.Sort(items);
   I0 := 0;
   srcIdx := NDIAllSeq(Length(sh));
   dstIdx := NDIAllSeq(Length(sh));
@@ -1451,11 +1529,19 @@ end;
 
 class function TNDAMan.Riffle<T>(const aArr, aItems: INDArray<T>; aAxis: Integer): INDArray<T>;
 var sh: TNDAShape;
+    fillFunc: TIPProcVV;
 begin
-  sh := System.Copy(aArr.Shape);
+  fillFunc := TNDAUt.TFuncUt<T>.FillR;
+  sh := {$ifdef FPC}Copy{$else}System.Copy{$endif}(aArr.Shape);
   sh[aAxis] := 2 * sh[aAxis];
   Result := TNDABuffer<T>.Create(sh);
-  _Riffle(aArr, aItems, Result, aAxis, TFuncUt<T>.FillR);
+  _Riffle(aArr, aItems, Result, aAxis, fillFunc);
+end;
+
+class function TNDAMan.Insert<T>(const aArr: INDArray<T>; const aItems: {$ifdef FPC}TArray<INDArray<T>>{$else}array of INDArray<T>{$endif};
+  const aPos: array of NativeInt; aAxis: Integer): INDArray<T>;
+begin
+  Result := TNDAManTyped<T>.InsertArrays(aArr, aItems, aPos, aAxis);
 end;
 
 {$endregion}
@@ -1464,12 +1550,16 @@ end;
 
 class function TNDAMan.Pad<T>(const aArr: INDArray<T>; aPadWidth: NativeInt): INDArray<T>;
 begin
-  Result := Pad<T>(aArr, aPadWidth, Default(T));
+  Result := TNDAMan.Pad<T>(aArr, aPadWidth, Default(T));
 end;
 
 class function TNDAMan.Pad<T>(const aArr: INDArray<T>; aPadWidth: NativeInt; const aValue: T): INDArray<T>;
+var widths: TArray<NativeInt>;
+    dimensions: Integer;
 begin
-  Result := Pad<T>(aArr, TDynAUt.ConstantArray<NativeInt>(aPadWidth, aArr.NDim), aValue)
+  dimensions := aArr.NDim;
+  widths := TDynAUt.ConstantArray<NativeInt>(aPadWidth, dimensions);
+  Result := TNDAMan.Pad<T>(aArr, widths, aValue)
 end;
 
 class function TNDAMan._GetPaddingShape(const aArrShape, aPadWidths: array of NativeInt): TArray<NativeInt>;

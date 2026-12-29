@@ -7,8 +7,8 @@ uses
   , panda.Nums
   , panda.Consts
   , panda.Arrays
-  , System.SysUtils
-  , System.TypInfo
+  , SysUtils
+  , TypInfo
   ;
 
 type
@@ -33,6 +33,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<Boolean>): TTensorBool;
     class operator Implicit(const aArr: TTensorBool): INDArray<Boolean>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorBool): INDArray;
+{$endif}
 //    class operator Implicit(const aArr: TTensorBool): INDMaskIndex;
     class operator LogicalAnd(const A, B: TTensorBool): TTensorBool;
     class operator LogicalOr(const A, B: TTensorBool): TTensorBool;
@@ -53,6 +57,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<Integer>): TTensorI32; inline;
     class operator Implicit(const aArr: TTensorI32): INDArray<Integer>; inline;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorI32): INDArray;
+{$endif}
     class operator Add(const A, B: TTensorI32): TTensorI32;
     class operator Add(const A: TTensorI32; B: Integer): TTensorI32;
     class operator Add(A: Integer; const B: TTensorI32): TTensorI32;
@@ -86,6 +94,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<Int64>): TTensorI64;
     class operator Implicit(const aArr: TTensorI64): INDArray<Int64>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorI64): INDArray;
+{$endif}
     class operator Add(const A, B: TTensorI64): TTensorI64;
     class operator Add(const A: TTensorI64; const B: Int64): TTensorI64;
     class operator Add(const A: Int64; const B: TTensorI64): TTensorI64;
@@ -114,6 +126,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<Single>): TTensorF32;
     class operator Implicit(const aArr: TTensorF32): INDArray<Single>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorF32): INDArray;
+{$endif}
     class operator Implicit(const aArr: TTensorI32): TTensorF32;
     class operator Add(const A, B: TTensorF32): TTensorF32;
     class operator Add(const A: TTensorF32; B: Single): TTensorF32;
@@ -150,6 +166,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<Double>): TTensorF64;
     class operator Implicit(const aArr: TTensorF64): INDArray<Double>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorF64): INDArray;
+{$endif}
     class operator Implicit(const aArr: INDArray<Single>): TTensorF64;
     class operator Add(const A, B: TTensorF64): TTensorF64;
     class operator Add(const A: TTensorF64; const B: Double): TTensorF64;
@@ -186,6 +206,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<TCmplx64>): TTensorC64;
     class operator Implicit(const aArr: TTensorC64): INDArray<TCmplx64>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorC64): INDArray;
+{$endif}
     class operator Multiply(const A, B: TTensorC64): TTensorC64;
 
     property NDA: INDArray<TCmplx64> read fArr;
@@ -202,6 +226,10 @@ type
   public
     class operator Implicit(const aArr: INDArray<TCmplx128>): TTensorC128;
     class operator Implicit(const aArr: TTensorC128): INDArray<TCmplx128>;
+{$ifdef FPC}
+    /// <summary>Returns the same backing array as an untyped interface.</summary>
+    class operator Implicit(const aArr: TTensorC128): INDArray;
+{$endif}
     class operator Add(const A, B: TTensorC128): TTensorC128;
     class operator Add(const A: TTensorC128; const B: TCmplx128): TTensorC128;
     class operator Add(const A: TCmplx128; const B: TTensorC128): TTensorC128;
@@ -260,7 +288,7 @@ implementation
 uses
     panda.cvArithmetic
   , panda.cvCmp
-  , System.Math
+  , Math
   ;
 
 {$region 'Common masking functions'}
@@ -578,6 +606,13 @@ class operator TTensorBool.Implicit(const aArr: INDArray<Boolean>): TTensorBool;
 begin
   Result.fArr := aArr;
 end;
+
+{$ifdef FPC}
+class operator TTensorBool.Implicit(const aArr: TTensorBool): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
 
 class operator TTensorBool.Implicit(const aArr: TTensorBool): INDArray<Boolean>;
 begin
@@ -1040,6 +1075,13 @@ begin
   Result.fArr := aArr;
 end;
 
+{$ifdef FPC}
+class operator TTensorI32.Implicit(const aArr: TTensorI32): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
+
 class operator TTensorI32.Implicit(const aArr: TTensorI32): INDArray<Integer>;
 begin
   Result := aArr.fArr;
@@ -1289,6 +1331,13 @@ class operator TTensorI64.Implicit(const aArr: INDArray<Int64>): TTensorI64;
 begin
   Result.fArr := aArr;
 end;
+
+{$ifdef FPC}
+class operator TTensorI64.Implicit(const aArr: TTensorI64): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
 
 class operator TTensorI64.Implicit(const aArr: TTensorI64): INDArray<Int64>;
 begin
@@ -1601,6 +1650,13 @@ class operator TTensorF32.Implicit(const aArr: INDArray<Single>): TTensorF32;
 begin
   Result.fArr := aArr;
 end;
+
+{$ifdef FPC}
+class operator TTensorF32.Implicit(const aArr: TTensorF32): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
 
 class operator TTensorF32.Implicit(const aArr: TTensorF32): INDArray<Single>;
 begin
@@ -1922,6 +1978,13 @@ begin
   Result.fArr := aArr;
 end;
 
+{$ifdef FPC}
+class operator TTensorF64.Implicit(const aArr: TTensorF64): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
+
 class operator TTensorF64.Implicit(const aArr: TTensorF64): INDArray<Double>;
 begin
   Result := aArr.fArr;
@@ -2121,6 +2184,13 @@ class operator TTensorC64.Implicit(const aArr: INDArray<TCmplx64>): TTensorC64;
 begin
   Result.fArr := aArr;
 end;
+
+{$ifdef FPC}
+class operator TTensorC64.Implicit(const aArr: TTensorC64): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
 
 class operator TTensorC64.Implicit(const aArr: TTensorC64): INDArray<TCmplx64>;
 begin
@@ -2539,6 +2609,13 @@ class operator TTensorC128.Implicit(const aArr: INDArray<TCmplx128>): TTensorC12
 begin
   Result.fArr := aArr;
 end;
+
+{$ifdef FPC}
+class operator TTensorC128.Implicit(const aArr: TTensorC128): INDArray;
+begin
+  Result := aArr.fArr;
+end;
+{$endif}
 
 class operator TTensorC128.Implicit(const aArr: TTensorC128): INDArray<TCmplx128>;
 begin

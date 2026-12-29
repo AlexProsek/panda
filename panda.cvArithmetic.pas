@@ -2,6 +2,10 @@ unit panda.cvArithmetic;
 
 interface
 
+{$ifdef FPC}
+  {$stackframes on}
+{$endif}
+
 uses
     panda.Nums
   ;
@@ -1268,7 +1272,11 @@ asm
   test ecx, ecx
   jz @end
   movsd xmm2, [ebp + 8]
+{$ifdef FPC}
+  movq xmm3, [rip + cSgnMaskF64]
+{$else}
   movq xmm3, cSgnMaskF64
+{$endif}
   pslldq xmm3, 8
 @L:
   movupd xmm0, [eax]
@@ -1288,7 +1296,11 @@ asm
   test r9, r9
   jz @end
   movapd xmm2, xmm0
+{$ifdef FPC}
+  movq xmm3, [rip + cSgnMaskF64]
+{$else}
   movq xmm3, cSgnMaskF64
+{$endif}
   pslldq xmm3, 8
 @L:
   movupd xmm0, [rdx]
@@ -1355,7 +1367,11 @@ asm
 {$endif}
   push esi
   mov esi, eax
+{$ifdef FPC}
+  movddup xmm1, [rip + cSgnMaskF64]
+{$else}
   movddup xmm1, cSgnMaskF64
+{$endif}
   mov eax, ecx
   shr eax, 2
   jz @rest
@@ -1396,7 +1412,11 @@ asm
   call RaiseNegativeLength
 @begin:
 {$endif}
+{$ifdef FPC}
+  movddup xmm1, [rip + cSgnMaskF64]
+{$else}
   movddup xmm1, cSgnMaskF64
+{$endif}
   mov rax, r8
   shr rax, 2
   jz @rest
@@ -1449,7 +1469,11 @@ asm
   call RaiseNegativeLength
 @begin:
 {$endif}
+{$ifdef FPC}
+  movddup xmm1, [rip + cSgnMask]
+{$else}
   movddup xmm1, cSgnMask
+{$endif}
   push ebx
   mov ebx, ecx
   shr ecx, 3
@@ -1490,7 +1514,11 @@ asm
   call RaiseNegativeLength
 @begin:
 {$endif}
+{$ifdef FPC}
+  movddup xmm1, [rip + cSgnMask]
+{$else}
   movddup xmm1, cSgnMask
+{$endif}
   mov rax, r8
   shr rax, 3
   jz @rest
@@ -3060,7 +3088,8 @@ asm
   jz @rest15
 @L:
   movdqu xmm0, [rcx]
-  pand xmm0, [rdx]
+  movdqu xmm1, [rdx]
+  pand xmm0, xmm1
   movdqu [r8], xmm0
   add rcx, 16
   add rdx, 16
@@ -3125,7 +3154,8 @@ asm
   jz @rest15
 @L:
   movdqu xmm0, [rcx]
-  por xmm0, [rdx]
+  movdqu xmm1, [rdx]
+  por xmm0, xmm1
   movdqu [r8], xmm0
   add rcx, 16
   add rdx, 16
@@ -3190,7 +3220,8 @@ asm
   jz @rest15
 @L:
   movdqu xmm0, [rcx]
-  pxor xmm0, [rdx]
+  movdqu xmm1, [rdx]
+  pxor xmm0, xmm1
   movdqu [r8], xmm0
   add rcx, 16
   add rdx, 16
@@ -3313,7 +3344,11 @@ const
   cMask: array [0..15] of Byte = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 // RCX <- pA, RDX <- pRes, R8 <- aCount
 asm
+{$ifdef FPC}
+  movdqu xmm2, [rip + cMask]
+{$else}
   movdqu xmm2, cMask
+{$endif}
   mov r9, r8
   shr r8, 4
   jz @rest15
@@ -3333,7 +3368,11 @@ asm
   mov r8, r9
   shr r8, 3
   jz @rest7
+{$ifdef FPC}
+  lea r8, [rip + cMask]
+{$else}
   lea r8, cMask
+{$endif}
   mov r8, [r8]
   mov rax, [rcx]
   not rax
@@ -3822,7 +3861,7 @@ asm
   pop esi
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 asm
   // XMM0 <- a, RDX <- pX, R8 <- pY, R9 <- aCount
   mov rcx, r9
@@ -3976,7 +4015,7 @@ asm
   pop esi
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 asm
   // XMM0 <- a, RDX <- pX, R8 <- pY, R9 <- aCount
   mov rax, r8 // (RAX, RDX) <- (pY, pX)
@@ -4103,7 +4142,7 @@ asm
 @end:
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- @a, RDX <- pX, R8 <- pY, R9 <- aCount
 asm
 {$ifdef AVX}
@@ -4319,7 +4358,11 @@ asm
   pop edi
 end;
 {$elseif defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}
+  {$CODEALIGN PROC=16}
+{$else}
+  {$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
+{$endif}
 //RCX <- pA, RDX <- pB, R8 <- aCount, R9 <- pRes
 asm
   test r8, r8
@@ -4670,17 +4713,21 @@ procedure dot2x2(pR00, pR01, pR10, pR11: PDouble; aCount: NativeInt;
 // RCX <- pR00, RDX <- pR01, R8 <- pR10, R9 <- pR11, [RBP + $30] <- aCount,
 // [RBP + $38] <- @D00, [RBP + $40] <- @D01, [RBP + $48] <- @D10, [RBP + $50] <- @D11
 asm
+{$ifdef FPC}
+  mov rax, aCount
+{$else}
   mov rax, [rbp + $30]
+{$endif}
   test rax, rax
   jns @begin
   sub rsp, 32 // shadow space; the RBP stack frame already aligns RSP
   call RaiseNegativeLength
 @begin:
   sub rsp, 64 // 64 for xmm6..xmm9 backup
-  movdqa [rsp], xmm6
-  movdqa [rsp + 16], xmm7
-  movdqa [rsp + 32], xmm8
-  movdqa [rsp + 48], xmm9
+  movdqu [rsp], xmm6
+  movdqu [rsp + 16], xmm7
+  movdqu [rsp + 32], xmm8
+  movdqu [rsp + 48], xmm9
 
 {$ifdef AVX}
   vxorpd ymm4, ymm4, ymm4
@@ -4758,7 +4805,11 @@ asm
 {$endif}
 
 @rest:
+{$ifdef FPC}
+  mov rax, aCount
+{$else}
   mov rax, [rbp + $30]
+{$endif}
 {$ifdef AVX}
   and rax, 3
 {$else}
@@ -4801,20 +4852,26 @@ asm
   addsd xmm1, xmm5
   addsd xmm2, xmm6
   addsd xmm3, xmm7
-
+{$ifdef FPC}
+  mov rcx, D00
+  mov rdx, D01
+  mov r8, D10
+  mov r9, D11
+{$else}
   mov rcx, [rbp + $38]
-  movsd [rcx], xmm0
   mov rdx, [rbp + $40]
-  movsd [rdx], xmm1
   mov r8, [rbp + $48]
-  movsd [r8], xmm2
   mov r9, [rbp + $50]
+{$endif}
+  movsd [rcx], xmm0
+  movsd [rdx], xmm1
+  movsd [r8], xmm2
   movsd [r9], xmm3
 
-  movdqa xmm6, [rsp]
-  movdqa xmm7, [rsp + 16]
-  movdqa xmm8, [rsp + 32]
-  movdqa xmm9, [rsp + 48]
+  movdqu xmm6, [rsp]
+  movdqu xmm7, [rsp + 16]
+  movdqu xmm8, [rsp + 32]
+  movdqu xmm9, [rsp + 48]
   add rsp, 64
 end;
 {$else}
@@ -5084,7 +5141,7 @@ end;
 
 procedure SQDiffs(pX, pY, pRes: PDouble; aCount: NativeInt);
 {$if defined(ASMx64)}
-{$CODEALIGN 16}
+{$ifdef FPC}{$CODEALIGN PROC=16}{$else}{$CODEALIGN 16}{$endif}
 // RCX <- pX, RDX <- pY, R8 <- pRes, R9 <- aCount
 asm
   mov r10, r9
@@ -5351,7 +5408,11 @@ const cMask: UInt64 = $7FFFFFFFFFFFFFFF;
   call RaiseNotPositiveLength
 {$endif}
 @begin:
+{$ifdef FPC}
+  movq xmm2, [rip + cMask]
+{$else}
   movq xmm2, cMask
+{$endif}
   movlhps xmm2, xmm2
   xorpd xmm0, xmm0
   mov r8, rdx
@@ -5463,7 +5524,11 @@ asm
   call RaiseNotPositiveLength
 {$endif}
 @begin:
+{$ifdef FPC}
+  movq xmm2, [rip + cMask]
+{$else}
   movq xmm2, cMask
+{$endif}
   movlhps xmm2, xmm2
   xorpd xmm0, xmm0
   mov r8, rdx
@@ -5551,7 +5616,11 @@ const cMask: UInt64 = $7FFFFFFF7FFFFFFF;
   call RaiseNotPositiveLength
 {$endif}
 @begin:
+{$ifdef FPC}
+  movq xmm2, [rip + cMask]
+{$else}
   movq xmm2, cMask
+{$endif}
   movlhps xmm2, xmm2
   xorps xmm0, xmm0
   mov r8, rdx
@@ -5669,7 +5738,11 @@ asm
   call RaiseNotPositiveLength
 {$endif}
 @begin:
+{$ifdef FPC}
+  movq xmm2, [rip + cMask]
+{$else}
   movq xmm2, cMask
+{$endif}
   movlhps xmm2, xmm2
   xorps xmm0, xmm0
   mov r8, rdx
@@ -5826,7 +5899,7 @@ asm
   test    rdx, rdx
   jnz     @init
   xor     eax, eax            // N=0 -> return 0
-  ret
+  jmp     @end
 
 @init:
   mov     r8, rcx             // r8 := ptr
@@ -5872,7 +5945,6 @@ asm
   jnz     @rest
 
 @end:
-  ret
 end;
 {$else}
 begin
@@ -5900,7 +5972,7 @@ asm
   test    rdx, rdx
   jnz     @init
   xor     eax, eax            // N=0 -> return 0
-  ret
+  jmp     @end
 
 @init:
   mov     r8, rcx             // r8 := ptr
@@ -5946,7 +6018,6 @@ asm
   jnz     @rest
 
 @end:
-  ret
 end;
 {$else}
 begin
@@ -6356,7 +6427,11 @@ procedure VecMinMax(pA, pB, pMin, pMax: PUInt8; aCount: NativeInt);
 {$if defined(ASMx64)}
 // RCX <- pA, RDX <- pB, R8 <- pMin, R9 <- pMax, [RBP + $30] <- aCount
 asm
+{$ifdef FPC}
+  mov r10, aCount
+{$else}
   mov r10, [rbp + $30]
+{$endif}
   shr r10, 5
   jz @rest16
 @L:
@@ -6403,7 +6478,11 @@ asm
   vzeroupper
 {$endif}
 @rest16:
+{$ifdef FPC}
+  mov r10, aCount
+{$else}
   mov r10, [rbp + $30]
+{$endif}
   and r10, $10
   jz @rest
   movdqu xmm0, [rcx]
@@ -6418,7 +6497,11 @@ asm
   add r8, 16
   add r9, 16
 @rest:
+{$ifdef FPC}
+  mov r10, aCount
+{$else}
   mov r10, [rbp + $30]
+{$endif}
   and r10, 15
   jz @end
 
@@ -6469,7 +6552,11 @@ procedure VecMinMax(pA, pB, pMin, pMax: PUInt16; aCount: NativeInt);
 {$if defined(zzASMx64)}
 // RCX <- pA, RDX <- pB, R8 <- pMin, R9 <- pMax, [RBP + $30] <- aCount
 asm
+{$ifdef FPC}
+  mov r10, aCount
+{$else}
   mov r10, [rbp + $30]
+{$endif}
   shr r10, 3
   jz @rest
 @L:
@@ -6477,7 +6564,11 @@ asm
   dec r10
   jnz @L
 @rest:
+{$ifdef FPC}
+  mov r10, aCount
+{$else}
   mov r10, [rbp + $30]
+{$endif}
   and r10, 7
   jz @end
 @Lrest:

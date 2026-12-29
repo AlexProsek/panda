@@ -4,14 +4,14 @@ interface
 
 uses
     panda.LinAlg.Base
-  , TestFramework
+  , panda.Tests.NDATestCase
   , panda.Intfs
   , panda.LinAlg.Cholesky
   , panda.LinAlg.CholeskyF64
   ;
 
 type
-  TCholeskyF64Tests = class(TTestCase)
+  TCholeskyF64Tests = class(TNDATestCase)
   protected
     fSolver: TCholeskyDecompositionF64;
     function Matrix: TArray<TArray<Double>>;

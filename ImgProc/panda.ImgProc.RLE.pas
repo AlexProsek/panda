@@ -3,7 +3,7 @@ unit panda.ImgProc.RLE;
 interface
 
 uses
-    System.SysUtils
+    SysUtils
   ;
 
 const

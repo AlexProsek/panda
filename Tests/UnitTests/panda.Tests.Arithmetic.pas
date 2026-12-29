@@ -3,8 +3,7 @@ unit panda.Tests.Arithmetic;
 interface
 
 uses
-    TestFramework
-  , panda.Tests.NDATestCase
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.Arrays
   , panda.Nums
@@ -1530,13 +1529,13 @@ begin
   CheckEquals(4, A.NDA.GetItem([1]), 0);
   CheckEquals(2, A.NDA.GetItem([2]), 0);
 
-  A.MultiplyBy(Single(2));
+  A.MultiplyBy(2.0);
 
   CheckEquals(12, A.NDA.GetItem([0]), 0);
   CheckEquals(8, A.NDA.GetItem([1]), 0);
   CheckEquals(4, A.NDA.GetItem([2]), 0);
 
-  A.DivideBy(Single(2));
+  A.DivideBy(2.0);
 
   CheckEquals(6, A.NDA.GetItem([0]), 0);
   CheckEquals(4, A.NDA.GetItem([1]), 0);
@@ -1599,13 +1598,13 @@ begin
   CheckEquals(4, A.NDA.GetItem([1]), 0);
   CheckEquals(2, A.NDA.GetItem([2]), 0);
 
-  A.MultiplyBy(Double(2));
+  A.MultiplyBy(2.0);
 
   CheckEquals(12, A.NDA.GetItem([0]), 0);
   CheckEquals(8, A.NDA.GetItem([1]), 0);
   CheckEquals(4, A.NDA.GetItem([2]), 0);
 
-  A.DivideBy(Double(2));
+  A.DivideBy(2.0);
 
   CheckEquals(6, A.NDA.GetItem([0]), 0);
   CheckEquals(4, A.NDA.GetItem([1]), 0);
@@ -1642,7 +1641,7 @@ begin
 
   CheckFalse(ndaAllClose(A, B));
 
-  CheckFalse(ndaAllClose(A, Single(9)));
+  CheckFalse(ndaAllClose(A, 9.0));
 
 end;
 
@@ -1659,7 +1658,7 @@ begin
 
   CheckFalse(ndaAllClose(A, B));
 
-  CheckFalse(ndaAllClose(A, Double(9)));
+  CheckFalse(ndaAllClose(A, 9.0));
 
 end;
 

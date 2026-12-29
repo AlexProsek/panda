@@ -3,7 +3,7 @@ unit panda.LinAlg.Tests.GaussRational;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , panda.NumsAP
   , panda.Intfs
   , panda.Arrays
@@ -16,7 +16,7 @@ type
   TRVector = TArray<TRational>;
   TRMatrix = TArray<TRVector>;
 
-  TGaussElimRationalTests = class(TTestCase)
+  TGaussElimRationalTests = class(TNDATestCase)
   protected
     solver: TGaussElimRational;
     function Matrix: TRMatrix;

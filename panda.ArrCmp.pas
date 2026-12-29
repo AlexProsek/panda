@@ -8,7 +8,7 @@ uses
   , panda.Nums
   , panda.cvCmp
   , panda.cvArithmetic
-  , System.Math
+  , Math
   ;
 
 procedure ndaMax(const aA: Single; const aB: INDArray<Single>; var aRes: INDArray<Single>); overload;
@@ -158,7 +158,7 @@ begin
   pEnd := pValues + aCount * aStep;
   while pValues <> pEnd do begin
     v := PDouble(pValues)^;
-    if not ((v >= aMin) and (v <= aMax)) then exit(False);
+    if IsNan(v) or (v < aMin) or (v > aMax) then exit(False);
     Inc(pValues, aStep);
   end;
   Result := True;

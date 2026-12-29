@@ -8,7 +8,7 @@ uses
   , panda.ImgProc.Types
   , panda.ImgProc.Images
   , VCL.Graphics
-  , System.TypInfo
+  , TypInfo
   ;
 
 type

@@ -3,8 +3,7 @@ unit panda.NN.Tests;
 interface
 
 uses
-    TestFramework
-  , panda.Intfs
+    panda.Intfs
   , panda.Arrays
   , panda.NN
   , panda.MAT4io

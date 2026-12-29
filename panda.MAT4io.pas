@@ -8,11 +8,11 @@ uses
   , panda.Arrays
   , panda.ArrManip
   , panda.cvCvt
-  , System.SysUtils
-  , System.Classes
-  , System.TypInfo
-  , System.Math
-  , System.Generics.Collections
+  , SysUtils
+  , Classes
+  , TypInfo
+  , Math
+  , Generics.Collections
   ;
 
 type
@@ -56,7 +56,7 @@ type
   public type
     TElType = (etUInt8, etInt16, etUInt16, etInt32, etSingle, etDouble,
       etCmplx64, etCmplx128);
-  protected type
+  {$ifdef FPC}public{$else}protected{$endif} type
     TMatInfo = record
       Position: Int64;
       MatType: TMAT4Type;
@@ -64,7 +64,7 @@ type
       MRows, NCols: Cardinal;
       Name: String;
     end;
-  protected
+  {$ifdef FPC}public{$else}protected{$endif}
     fIndex: TArray<TMatInfo>;
     fIndexLoaded: Boolean;
     fStartPos: Int64;
@@ -87,6 +87,20 @@ type
     function MatElementType(I: NativeInt): TElType;
     /// <summary>Returns the array shape recorded in the MAT4 matrix header.</summary>
     function MatShape(I: NativeInt): TNDAShape;
+  end;
+
+  /// <summary>Typed implementation shared by the generic importer entry points.</summary>
+  TMAT4Reader<T> = record
+    /// <summary>Reads numeric entry I and converts it to T. Returns False for an invalid index, nonnumeric entry, or unsupported conversion.</summary>
+    /// <remarks>Borrows aImporter; aArr owns the returned array. Stream read/format errors propagate.</remarks>
+    class function TryRead(aImporter: TMAT4Importer; I: NativeInt; out aArr: INDArray<T>): Boolean; static;
+  end;
+
+  /// <summary>Converts MAT4 split real/imaginary planes to interleaved complex elements.</summary>
+  TMAT4ComplexLayout<T, U> = record
+    /// <summary>Returns a newly allocated complex array, with matrix axes transposed into the imported layout.</summary>
+    /// <remarks>aArr is borrowed and must have packed split planes, with two U components per T element.</remarks>
+    class function Adjust(const aArr: INDArray<T>): INDArray<T>; static;
   end;
 
   EMAT4Error = class(Exception);
@@ -231,7 +245,7 @@ begin
     s := AnsiString(aName);
     fStream.Write(s[1], Length(s));
   end;
-  fStream.WriteData(cNull);
+  fStream.WriteBuffer(cNull, SizeOf(cNull));
 end;
 
 procedure TMAT4Exporter.WriteItems1(aIt: TNDAIt; pRe, pIm: PByte);
@@ -330,7 +344,8 @@ begin
   finally
     it.Free;
   end;
-  fStream.Write(buff, 0, Length(buff));
+  if Length(buff) > 0 then
+    fStream.WriteBuffer(buff[0], Length(buff));
 end;
 
 {$endregion}
@@ -536,6 +551,11 @@ begin
 end;
 
 function TMAT4Importer.AdjustCmplxMat<T, U>(const aArr: INDArray<T>): INDArray<T>;
+begin
+  Result := TMAT4ComplexLayout<T, U>.Adjust(aArr);
+end;
+
+class function TMAT4ComplexLayout<T, U>.Adjust(const aArr: INDArray<T>): INDArray<T>;
 var src, dst: INDArray<U>;
     rCnt, cCnt: NativeInt;
 begin
@@ -558,43 +578,50 @@ end;
 
 function TMAT4Importer.Read<T>(I: NativeInt): INDArray<T>;
 begin
-  if not TryRead<T>(I, Result) then Result := nil;
+  if not (TMAT4Reader<T>.TryRead(Self, I, Result)) then Result := nil;
 end;
 
 function TMAT4Importer.TryRead<T>(I: NativeInt; out aArr: INDArray<T>): Boolean;
-var arr: INDArray;
-    et: TElType;
 begin
-  if not fIndexLoaded then ReadIndex;
+  Result := TMAT4Reader<T>.TryRead(Self, I, aArr);
+end;
 
-  if not (InRange(I, 0, High(fIndex)) and (fIndex[I].MatType = mtNumeric)) then
-    exit(False);
+class function TMAT4Reader<T>.TryRead(aImporter: TMAT4Importer; I: NativeInt; out aArr: INDArray<T>): Boolean;
+var arr: INDArray;
+    et: TMAT4Importer.TElType;
+begin
+  with aImporter do begin
+    if not fIndexLoaded then ReadIndex;
 
-  et := fIndex[I].ElType;
-  case et of
-    etUInt8:    arr := ReadBuffer<UInt8>(fIndex[I]);
-    etInt16:    arr := ReadBuffer<Int16>(fIndex[I]);
-    etUInt16:   arr := ReadBuffer<UInt16>(fIndex[I]);
-    etInt32:    arr := ReadBuffer<Int32>(fIndex[I]);
-    etSingle:   arr := ReadBuffer<Single>(fIndex[I]);
-    etDouble:   arr := ReadBuffer<Double>(fIndex[I]);
-    etCmplx64: begin
-      arr := ReadBuffer<TCmplx64>(fIndex[I]);
-      arr := AdjustCmplxMat<TCmplx64, Single>(arr as INDArray<TCmplx64>);
+    if not (InRange(I, 0, High(fIndex)) and (fIndex[I].MatType = mtNumeric)) then
+      exit(False);
+
+    et := fIndex[I].ElType;
+    case et of
+      etUInt8:    arr := aImporter.ReadBuffer<UInt8>(fIndex[I]);
+      etInt16:    arr := aImporter.ReadBuffer<Int16>(fIndex[I]);
+      etUInt16:   arr := aImporter.ReadBuffer<UInt16>(fIndex[I]);
+      etInt32:    arr := aImporter.ReadBuffer<Int32>(fIndex[I]);
+      etSingle:   arr := aImporter.ReadBuffer<Single>(fIndex[I]);
+      etDouble:   arr := aImporter.ReadBuffer<Double>(fIndex[I]);
+      etCmplx64: begin
+        arr := aImporter.ReadBuffer<TCmplx64>(fIndex[I]);
+        arr := TMAT4ComplexLayout<TCmplx64, Single>.Adjust(arr as INDArray<TCmplx64>);
+      end;
+      etCmplx128: begin
+        arr := aImporter.ReadBuffer<TCmplx128>(fIndex[I]);
+        arr := TMAT4ComplexLayout<TCmplx128, Double>.Adjust(arr as INDArray<TCmplx128>);
+      end
+    else
+      exit(False);
     end;
-    etCmplx128: begin
-      arr := ReadBuffer<TCmplx128>(fIndex[I]);
-      arr := AdjustCmplxMat<TCmplx128, Double>(arr as INDArray<TCmplx128>);
-    end
-  else
-    exit(False);
+    Result := TNDAUt.TryAsType<T>(arr, aArr);
+    if
+      Result and (aArr.NDim > 1) and
+      (not (et in [etCmplx64, etCmplx128])) // complex matrices are already transposed
+    then
+      aArr := TNDAMan.Transpose<T>(aArr);
   end;
-  Result := TNDAUt.TryAsType<T>(arr, aArr);
-  if
-    Result and (aArr.NDim > 1) and
-    (not (et in [etCmplx64, etCmplx128])) // complex matrices are already transposed
-  then
-    aArr := TNDAMan.Transpose<T>(aArr);
 end;
 
 function TMAT4Importer.TryReadTextArray(I: NativeInt; out aArr: TArray<String>): Boolean;

@@ -5,7 +5,6 @@ interface
 uses
     Math
   , SysUtils
-  , TestFramework
   , panda.Tests.NDATestCase
   , panda.NumsLowLvl
   , panda.NumsQP
@@ -1722,7 +1721,7 @@ var a: TReal;
     d: Double;
 begin
   a := 3/2;
-  a := a + 1000;
+  a := a + 1000.0;
   d := a.AsDouble;
   CheckEquals(1001.5, d);
 end;
@@ -1936,7 +1935,7 @@ begin
   d := b.AsDouble;
   CheckEquals(3/4, d);
 
-  b := a * 3;
+  b := a * 3.0;
   d := b.AsDouble;
   CheckEquals(3/4, d);
 end;
@@ -2007,7 +2006,7 @@ end;
 procedure TBigRealTests.TestSchoolDiv192;
 var a, b, c: TReal;
 begin
-{$if Limb64}
+{$ifdef Limb64}
   a.Init([0, 0, $8000000000000000], 0);
   b.Init([$449E1462529C9CA8, $B2FB1366EAA6A543, $E2463000F855FB08], 1);
 {$else}
@@ -2111,19 +2110,21 @@ begin
   b := b.Reciprocal;
   c.Init(0, 256);
 
-  TReal._NRAddPos(a, b, c, 2);
+  TReal._NRAddPos(a, b, c, 128 div W_BIT_COUNT);
 
+  CheckEquals((a + b).AsDouble, c.AsDouble, 1E-15);
 end;
 
 procedure TBigRealTests.TestNoRoundingMul128;
 var a, b, c: TReal;
 begin
-  a.Init(1/3, 256);
-  b.Init(1/5, 256);
+  a.InitRational(1, 3, 256);
+  b.InitRational(1, 5, 256);
   c.Init(0, 256);
 
-  TReal._NRMul(a, b, c, 2);
+  TReal._NRMul(a, b, c, 128 div W_BIT_COUNT);
 
+  CheckEquals((a * b).AsDouble, c.AsDouble, 1E-15);
 end;
 
 procedure TBigRealTests.TestDivideByInt;

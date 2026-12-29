@@ -3,7 +3,7 @@ unit panda.LinAlg.Tests.GaussF128;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , panda.NumsQP
   , panda.Intfs
   , panda.Arrays
@@ -16,7 +16,7 @@ type
   TQPVector = TArray<TReal128>;
   TQPMatrix = TArray<TQPVector>;
 
-  TGaussElimF128Tests = class(TTestCase)
+  TGaussElimF128Tests = class(TNDATestCase)
   protected
     solver: TGaussElimF128;
     function Matrix: TQPMatrix;

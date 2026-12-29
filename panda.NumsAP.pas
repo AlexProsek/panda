@@ -6,6 +6,9 @@ uses
     Math
   , SysUtils
   , Generics.Collections
+{$ifdef FPC}
+  , panda.Utils.Fpc.StrUtils
+{$endif}
   , panda.NumsLowLvl
   , panda.cvArithmetic
   ;
@@ -1008,7 +1011,7 @@ begin
     2: Result := PUInt64(@A.fData[0])^;
   else
     Result := PUInt64(@A.fData[wCnt - 2])^;
-//    Result := Result * System.Math.Power(2, 32 * (wCnt - 2));
+//    Result := Result * Math.Power(2, 32 * (wCnt - 2));
     Inc(buff, (UInt64(wCnt) - 2) shl 57); // 57 = 52 bits of fraction and 5 bits as 32 multiplication
   end;
 {$endif}
@@ -2749,7 +2752,7 @@ begin
   end;
 
   lastDigPos := cTopBitIdx - lastDigPos;
-  mask := W_MASK shl lastDigPos;
+  mask := TLimb(W_MASK) shl lastDigPos;
   PLimb(pDst)^ := PLimb(pSrc)^ and mask;
   Dec(pDst, wSz);
   while pDst >= aDst do begin
@@ -2791,7 +2794,7 @@ begin
   end;
 
   lastDigPos := cTopBitIdx - lastDigPos;
-  mask := W_MASK shl lastDigPos;
+  mask := TLimb(W_MASK) shl lastDigPos;
   PLimb(pDst)^ := PLimb(pSrc)^ and mask;
   count := offset + 1;
   Result := _Inc(pDst, UInt64(1) shl lastDigPos, count);
@@ -2823,14 +2826,14 @@ begin
   offset := aSrcLen - offset - 1;
   v := PLimb(aSrc + offset * wSz)^;
 
-  mask := W_HI_BIT shr digPos;
+  mask := TLimb(W_HI_BIT) shr digPos;
   if (v and mask) = 0 then begin
     // 2^(aDigits - 1) * rest < 1/2 -> FloorTo(aSrc, aDigits)
     Result := BinFloorTo(aSrc, aSrcLen, aDst, aDstLen, aDigits);
     exit;
   end;
 
-  mask := W_MASK shr (digPos + 1);
+  mask := TLimb(W_MASK) shr (digPos + 1);
   if ((v and mask) <> 0) or (not _IsZero(PLimb(aSrc), offset)) then begin
     // 2^(aDigits - 1) * rest > 1/2 -> CeilTo(aSrc, aDigits)
     Result := BinCeilTo(aSrc, aSrcLen, aDst, aDstLen, aDigits);
@@ -2838,7 +2841,7 @@ begin
   end;
 
   // 2^(aDigits - 1) * rest = 1/2
-  mask := W_HI_BIT shr (digPos - 1);
+  mask := TLimb(W_HI_BIT) shr (digPos - 1);
   if (digPos = 0) and (offset + 1 < aSrcLen) then
     v := PLimb(aSrc + (offset + 1) * wSz)^;
 
@@ -3189,7 +3192,7 @@ begin
       end;
     bCnt := count mod W_BIT_COUNT;
     if (Result = 0) and (bCnt > 0) then begin
-      I := W_MASK shr (W_BIT_COUNT - bCnt);
+      I := TLimb(W_MASK) shr (W_BIT_COUNT - bCnt);
       I := A.fData[wCnt] and I;
       if I <> 0 then
         Result := 1;
@@ -3668,7 +3671,7 @@ var e, p, carry: Integer;
     cDigs, reqDigs, digsDiff: Integer;
     I, count, dExp: Integer;
     x: TReal;
-    ip: TInteger;
+    ip, ib: TInteger;
     s: String;
     dl: Double;
     digs: TList<UInt64>;
@@ -3728,9 +3731,10 @@ begin
   try
     reqDigs := Floor(Log10(2) * BinDigitCount);
     cDigs := 0;
+    ib := b;
 
     repeat
-      x := b * x;
+      x := ib * x;
       ip := x.IntegerPart;
       x := x.FractionalPart;
       digs.Add(UInt64(ip));

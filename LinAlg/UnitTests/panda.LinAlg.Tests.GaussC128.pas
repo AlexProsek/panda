@@ -2,8 +2,7 @@ unit panda.LinAlg.Tests.GaussC128;
 interface
 
 uses
-    TestFramework
-  , panda.Nums
+    panda.Nums
   , panda.Intfs
   , panda.Arrays
   , panda.ArrManip

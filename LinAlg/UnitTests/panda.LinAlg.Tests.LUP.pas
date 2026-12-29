@@ -3,7 +3,7 @@ unit panda.LinAlg.Tests.LUP;
 interface
 
 uses
-    TestFramework
+    panda.Tests.NDATestCase
   , panda.Intfs
   , panda.Arrays
   , panda.LinAlg.LUP
@@ -13,7 +13,7 @@ uses
   ;
 
 type
-  TLUPPointerTests = class(TTestCase)
+  TLUPPointerTests = class(TNDATestCase)
   protected
     function Matrix5: TArray<TArray<Double>>;
     procedure CheckFactors(const A, LU: TArray<TArray<Double>>;
@@ -80,7 +80,7 @@ type
     procedure Dot(pX, pY: PT; aCount: NativeInt; out aRes: Double); override;
   end;
 
-  TNumericInstanceTests = class(TTestCase)
+  TNumericInstanceTests = class(TNDATestCase)
   published
     procedure ScalarDispatchUsesInstance;
     procedure VectorDispatchUsesInstance;
@@ -114,7 +114,7 @@ type
     function FactorPanel(aStart, aWidth: NativeInt): Boolean; override;
   end;
 
-  TLUPStateTests = class(TTestCase)
+  TLUPStateTests = class(TNDATestCase)
   protected
     fSolver: TTestLUP;
     function Matrix: TArray<TArray<Double>>;

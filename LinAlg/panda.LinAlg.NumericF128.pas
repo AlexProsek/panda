@@ -111,7 +111,7 @@ implementation
 
 uses
     panda.Arrays
-  , System.Math
+  , Math
   ;
 
 {$POINTERMATH ON}

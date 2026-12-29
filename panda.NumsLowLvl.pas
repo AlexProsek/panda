@@ -168,7 +168,7 @@ implementation
 
 uses
     panda.Nums
-  , System.Math
+  , Math
   ;
 
 {$region 'helper functions'}
@@ -206,12 +206,13 @@ asm
   cmp rcx, $FFFFFFFFFFFFFFFF
   jne @Q
   mov rax, 1
-  ret
+  jmp @end
 @Q:
   inc rcx
   mov rdx, 1
   xor rax, rax
   div rcx
+@end:
 end;
 {$else}
 begin
@@ -860,7 +861,12 @@ begin
   v := PCardinal(pB)^;
   while pA >= pEnd do begin
     pair[0] := PCardinal(pA)^;
+  {$ifdef FPC}
+    q := tmp div v;
+    r := tmp mod v;
+  {$else}
     DivMod(tmp, v, q, r);
+  {$endif}
     PCardinal(pRes)^ := Cardinal(q);
     pair[1] := r;
     Dec(pRes, 4);
@@ -1139,7 +1145,13 @@ begin
   m := nA - nB;
   Inc(PCardinal(pQ), m);
   for J := m downto 0 do begin
+{$ifdef FPC}
+    tmp := PUInt64(pA + (J + nB - 1) * wsz)^;
+    q := tmp div PCardinal(pB + (nB - 1) * wsz)^;
+    r := tmp mod PCardinal(pB + (nB - 1) * wsz)^;
+{$else}
     DivMod(PUInt64(pA + (J + nB - 1) * wsz)^, PCardinal(pB + (nB - 1) * wsz)^, q, r);
+{$endif}
     while (q >= cBase) or (q * PCardinal(pB + (nB - 2) * wsz)^ > cBase * r + PCardinal(pA + (J + nB - 2) * wsz)^) do
     begin
       Inc(r, PCardinal(pB + (nB - 1) * wsz)^);
@@ -1452,21 +1464,23 @@ asm
   cmp eax, 0
   jnz @Scan
   xor eax, eax
-  ret
+  jmp @end
 @Scan:
   bsr edx, eax
   inc edx
   mov eax, edx
+@end:
 end;
 {$elseif defined(ASMx64)}
 asm
   cmp rcx, 0
   jnz @Scan
   xor rax, rax
-  ret
+  jmp @end
 @Scan:
   bsr rax, rcx
   inc rax
+@end:
 end;
 {$else}
 begin
@@ -1551,20 +1565,22 @@ asm
   bsr edx, eax
   jnz @compl
   mov eax, 32
-  ret
+  jmp @end
 @compl:
   mov eax, 31
   sub eax, edx
+@end:
 end;
 {$elseif defined(ASMx64)}
 asm
   bsr rdx, rcx
   jnz @compl
   mov rax, 64
-  ret
+  jmp @end
 @compl:
   mov rax, 63
   sub rax, rdx
+@end:
 end;
 {$else}
 begin
